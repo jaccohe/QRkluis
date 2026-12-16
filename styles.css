@@ -314,3 +314,15 @@ textarea.input { resize: vertical; }
   z-index: 20;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Favorieten op het scanscherm */
+.section-title { font-size: 0.95rem; margin: 4px 0 8px; color: var(--muted); }
+.fav-list { list-style: none; margin: 0; padding: 0 0 4px; display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; }
+.fav-list li { flex: none; scroll-snap-align: start; }
+.fav {
+  width: 112px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  color: inherit; font: inherit; cursor: pointer;
+}
+.fav .thumb { width: 84px; height: 84px; }
+.fav-name { font-size: 0.82rem; font-weight: 600; width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

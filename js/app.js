@@ -79,6 +79,7 @@
     });
     document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
     if (name !== 'scan') stopCamera();
+    if (name === 'scan') { renderFavorites(); autoStartCamera(); }
     if (name === 'vault') renderVault();
     if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
   }
@@ -227,7 +228,39 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopCamera();
+    else if (currentTab === 'scan') autoStartCamera();
   });
+
+  // Camera direct openen, behalve als er een scanresultaat openstaat of de bewerkvenster open is.
+  function autoStartCamera() {
+    if (stream || scanning || currentTab !== 'scan') return;
+    if (!$('#scan-result').hidden || $('#detail').open) return;
+    startCamera();
+  }
+
+  // ---------- Favorieten op het scanscherm ----------
+
+  async function renderFavorites() {
+    const favs = (await DB.all()).filter((i) => i.favorite);
+    const list = $('#fav-list');
+    list.textContent = '';
+    $('#fav-section').hidden = favs.length === 0;
+    for (const item of favs) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.className = 'fav';
+      btn.addEventListener('click', () => openDetail(item.id));
+      const thumb = document.createElement('div');
+      thumb.className = 'thumb';
+      try { thumb.innerHTML = QR.toSvg(item.content, 'L'); } catch (e) { thumb.textContent = '?'; }
+      const name = document.createElement('div');
+      name.className = 'fav-name';
+      name.textContent = item.title || QR.summary(item.content) || 'Zonder naam';
+      btn.append(thumb, name);
+      li.appendChild(btn);
+      list.appendChild(li);
+    }
+  }
 
   // ---------- Kluis ----------
 
@@ -311,12 +344,16 @@
       (item.source === 'created' ? 'Gemaakt' : 'Gescand') + ' op ' + dateFmt.format(item.createdAt) +
       (item.updatedAt !== item.createdAt ? ' · bewerkt op ' + dateFmt.format(item.updatedAt) : '');
     refreshDetailQr();
+    stopCamera();
     if (!dialog.open) dialog.showModal();
   }
 
   $('#detail-content').addEventListener('input', refreshDetailQr);
   $('#btn-detail-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => {
+    if (currentTab === 'scan') { renderFavorites(); autoStartCamera(); }
+  });
 
   $('#detail-form').addEventListener('submit', async (e) => {
     e.preventDefault();
