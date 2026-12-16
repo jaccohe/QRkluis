@@ -1,5 +1,7 @@
 # QRkluis
 
+**Versie 1.1.0** · Live op GitHub Pages: **<https://jaccohe.github.io/qrkluis/>**
+
 Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te **bewerken** en zelf te **maken**. Werkt offline dankzij een service worker. Er gaat niets naar een server: alles staat in IndexedDB in je eigen browser.
 
 ## Functies
@@ -21,19 +23,25 @@ python3 -m http.server 8000
 
 en open <http://localhost:8000>. De camera en de service worker werken alleen via `https://` of `localhost`.
 
-## Online zetten
+## Online
 
-Het zijn alleen statische bestanden, dus elke statische host werkt, zoals GitHub Pages (Settings → Pages → branch `main`, map `/`).
+De app draait op GitHub Pages: <https://jaccohe.github.io/qrkluis/>. Pages publiceert de branch `main` (map `/`), dus elke merge naar `main` staat binnen een paar minuten live. Open de link op je telefoon en kies "Toevoegen aan beginscherm" om hem als app te installeren.
 
-## Updates uitrollen
+## Versies en updates
 
-De service worker bewaart de app in de cache `qrkluis-vN` (in `sw.js`). Verhoog dat nummer bij elke release, en voeg nieuwe bestanden toe aan de lijst `ASSETS`, zodat gebruikers de nieuwe versie krijgen.
+Het versienummer staat op één plek: `js/version.js`. De app toont het onderaan het tabblad Kluis, en de service worker gebruikt het als cachenaam (`qrkluis-<versie>`). Verhoog het bij elke release, zodat geïnstalleerde apps de nieuwe versie ophalen. Voeg nieuwe bestanden ook toe aan de lijst `ASSETS` in `sw.js`.
+
+| Versie | Wijzigingen |
+| --- | --- |
+| 1.1.0 | Camera start direct bij openen, favorieten op het scanscherm, versienummer in de app |
+| 1.0.0 | Eerste versie: scannen, kluis, bewerken, maken, back-up, offline |
 
 ## Structuur
 
 ```
 index.html            schermen: Scannen, Kluis, Maken en het bewerkvenster
 styles.css            opmaak (licht en donker)
+js/version.js         versienummer
 js/db.js              opslag in IndexedDB
 js/qr.js              soort herkennen, inhoud opbouwen, QR tekenen
 js/app.js             app-logica

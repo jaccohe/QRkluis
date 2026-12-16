@@ -1,10 +1,12 @@
 // Service worker: bewaart de app in de cache zodat hij offline werkt.
-const CACHE = 'qrkluis-v2';
+importScripts('js/version.js');
+const CACHE = 'qrkluis-' + self.QRKLUIS_VERSION;
 const ASSETS = [
   './',
   'index.html',
   'styles.css',
   'manifest.webmanifest',
+  'js/version.js',
   'js/app.js',
   'js/db.js',
   'js/qr.js',

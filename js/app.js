@@ -548,6 +548,8 @@
 
   // ---------- Start ----------
 
+  $('#app-version').textContent = window.QRKLUIS_VERSION || '';
+
   renderCreateFields();
   const initial = location.hash.slice(1);
   showTab(['scan', 'vault', 'create'].includes(initial) ? initial : 'scan');
