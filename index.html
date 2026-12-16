@@ -85,6 +85,22 @@
           <input id="import-file" type="file" accept="application/json,.json" hidden>
         </label>
       </div>
+      <p class="muted small center-text">QRkluis versie <span id="app-version"></span></p>
+    </section>
+
+    <!-- GESCHIEDENIS -->
+    <section id="view-history" class="view" data-view="history" hidden>
+      <div class="row">
+        <input id="history-search" type="search" class="input grow" placeholder="Zoeken in je scans…" aria-label="Zoeken in geschiedenis">
+      </div>
+      <ul id="history-list" class="list"></ul>
+      <div id="history-empty" class="empty" hidden>
+        <p>Nog geen scans.</p>
+        <p class="muted">Alles wat je scant komt hier vanzelf te staan.</p>
+      </div>
+      <div class="row center">
+        <button id="btn-history-clear" class="btn ghost small danger" hidden>Geschiedenis wissen</button>
+      </div>
     </section>
 
     <!-- MAKEN -->
@@ -132,6 +148,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5V7M15.5 12H17M12 15.5V17M8.5 12H7"/></svg>
       <span>Kluis</span>
     </button>
+    <button class="tab" data-tab="history" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+      <span>Geschiedenis</span>
+    </button>
     <button class="tab" data-tab="create" role="tab" aria-selected="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 17h6M17 14v6"/></svg>
       <span>Maken</span>
@@ -177,6 +197,7 @@
   <canvas id="scan-canvas" hidden></canvas>
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/jsQR.js"></script>
+  <script src="js/version.js"></script>
   <script src="js/db.js"></script>
   <script src="js/qr.js"></script>
   <script src="js/app.js"></script>

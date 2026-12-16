@@ -9,14 +9,44 @@
   "background_color": "#f4f7f6",
   "theme_color": "#0f766e",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
   ],
   "shortcuts": [
-    { "name": "Scannen", "url": "./#scan" },
-    { "name": "Mijn kluis", "url": "./#vault" },
-    { "name": "QR maken", "url": "./#create" }
+    {
+      "name": "Scannen",
+      "url": "./#scan"
+    },
+    {
+      "name": "Mijn kluis",
+      "url": "./#vault"
+    },
+    {
+      "name": "Scangeschiedenis",
+      "url": "./#history"
+    },
+    {
+      "name": "QR maken",
+      "url": "./#create"
+    }
   ]
 }

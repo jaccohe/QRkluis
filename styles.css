@@ -326,3 +326,10 @@ textarea.input { resize: vertical; }
 }
 .fav .thumb { width: 84px; height: 84px; }
 .fav-name { font-size: 0.82rem; font-weight: 600; width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Geschiedenis */
+.hist { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.hist-content { margin: 0; font-size: 0.95rem; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.hist-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.hist-actions .btn { min-height: 34px; padding: 4px 12px; font-size: 0.85rem; font-weight: 500; }
+.tab span { white-space: nowrap; }

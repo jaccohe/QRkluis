@@ -1,11 +1,14 @@
 # QRkluis
 
+**Versie 1.2.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
+
 Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te **bewerken** en zelf te **maken**. Werkt offline dankzij een service worker. Er gaat niets naar een server: alles staat in IndexedDB in je eigen browser.
 
 ## Functies
 
 - **Scannen** met de camera (achtercamera), of vanuit een afbeelding. Gebruikt de ingebouwde `BarcodeDetector` waar die bestaat en anders [jsQR](https://github.com/cozmo/jsQR).
 - **Kluis**: alle opgeslagen codes met zoeken, filter (favorieten, gescand, gemaakt), naam, notitie en favoriet.
+- **Geschiedenis**: elke scan wordt automatisch bewaard (de laatste 500), ook als je hem niet in de kluis zet. Zoeken, openen, kopiëren, alsnog opslaan in de kluis of wissen.
 - **Bewerken**: pas naam, inhoud en notitie aan; de QR-code wordt live opnieuw getekend. Openen, kopiëren, downloaden als PNG of verwijderen.
 - **Maken**: tekst, link, wifi, e-mail, telefoon en sms, met keuze voor foutcorrectie. Downloaden als PNG, delen (waar de browser dat kan) of opslaan in de kluis. Gemaakt met [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator).
 - **Back-up**: exporteren en importeren als JSON-bestand.
@@ -21,19 +24,26 @@ python3 -m http.server 8000
 
 en open <http://localhost:8000>. De camera en de service worker werken alleen via `https://` of `localhost`.
 
-## Online zetten
+## Online
 
-Het zijn alleen statische bestanden, dus elke statische host werkt, zoals GitHub Pages (Settings → Pages → branch `main`, map `/`).
+De app draait op GitHub Pages: <https://jaccohe.github.io/QRkluis/>. Pages publiceert de branch `main` (map `/`), dus elke merge naar `main` staat binnen een paar minuten live. Open de link op je telefoon en kies "Toevoegen aan beginscherm" om hem als app te installeren.
 
-## Updates uitrollen
+## Versies en updates
 
-De service worker bewaart de app in de cache `qrkluis-vN` (in `sw.js`). Verhoog dat nummer bij elke release, en voeg nieuwe bestanden toe aan de lijst `ASSETS`, zodat gebruikers de nieuwe versie krijgen.
+Het versienummer staat op één plek: `js/version.js`. De app toont het onderaan het tabblad Kluis, en de service worker gebruikt het als cachenaam (`qrkluis-<versie>`). Verhoog het bij elke release, zodat geïnstalleerde apps de nieuwe versie ophalen. Voeg nieuwe bestanden ook toe aan de lijst `ASSETS` in `sw.js`.
+
+| Versie | Wijzigingen |
+| --- | --- |
+| 1.2.0 | Scangeschiedenis: elke scan wordt automatisch bewaard (laatste 500), met zoeken, opslaan in kluis en wissen |
+| 1.1.0 | Camera start direct bij openen, favorieten op het scanscherm, versienummer in de app |
+| 1.0.0 | Eerste versie: scannen, kluis, bewerken, maken, back-up, offline |
 
 ## Structuur
 
 ```
 index.html            schermen: Scannen, Kluis, Maken en het bewerkvenster
 styles.css            opmaak (licht en donker)
+js/version.js         versienummer
 js/db.js              opslag in IndexedDB
 js/qr.js              soort herkennen, inhoud opbouwen, QR tekenen
 js/app.js             app-logica
