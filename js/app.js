@@ -1,0 +1,523 @@
+// QRkluis: scannen, bewaren, bewerken en maken van QR-codes.
+(function () {
+  'use strict';
+
+  const $ = (sel) => document.querySelector(sel);
+  const dateFmt = new Intl.DateTimeFormat('nl-NL', { dateStyle: 'medium', timeStyle: 'short' });
+
+  // ---------- Algemeen ----------
+
+  let toastTimer;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  async function copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Gekopieerd');
+    } catch (e) {
+      toast('Kopiëren lukt niet in deze browser');
+    }
+  }
+
+  function safeFileName(s) {
+    return (s || 'qr-code').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'qr-code';
+  }
+
+  function downloadPng(content, name, ecl) {
+    const canvas = QR.toCanvas(content, { size: 1024, ecl });
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = safeFileName(name) + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function renderQrInto(el, content, ecl) {
+    el.textContent = '';
+    if (!content) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = 'Vul iets in om een QR-code te zien.';
+      el.appendChild(p);
+      return false;
+    }
+    try {
+      el.innerHTML = QR.toSvg(content, ecl);
+      return true;
+    } catch (e) {
+      const p = document.createElement('p');
+      p.className = 'error';
+      p.textContent = 'Te veel tekst voor één QR-code.';
+      el.appendChild(p);
+      return false;
+    }
+  }
+
+  function updateOnlineBadge() {
+    $('#offline-badge').hidden = navigator.onLine;
+  }
+  window.addEventListener('online', updateOnlineBadge);
+  window.addEventListener('offline', updateOnlineBadge);
+  updateOnlineBadge();
+
+  // ---------- Tabs ----------
+
+  let currentTab = 'scan';
+  function showTab(name) {
+    currentTab = name;
+    document.querySelectorAll('.tab').forEach((t) => {
+      const on = t.dataset.tab === name;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on);
+    });
+    document.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
+    if (name !== 'scan') stopCamera();
+    if (name === 'vault') renderVault();
+    if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+  }
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
+
+  // ---------- Scannen ----------
+
+  const video = $('#video');
+  const scanCanvas = $('#scan-canvas');
+  const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+  let stream = null;
+  let scanning = false;
+  let lastScan = '';
+  let detector = null;
+
+  if ('BarcodeDetector' in window) {
+    try {
+      BarcodeDetector.getSupportedFormats().then((formats) => {
+        if (formats.includes('qr_code')) detector = new BarcodeDetector({ formats: ['qr_code'] });
+      }).catch(() => {});
+    } catch (e) { /* geen ondersteuning */ }
+  }
+
+  function showScanError(msg) {
+    const el = $('#scan-error');
+    el.textContent = msg || '';
+    el.hidden = !msg;
+  }
+
+  async function startCamera() {
+    showScanError('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showScanError('Deze browser geeft geen toegang tot de camera. Gebruik "Uit afbeelding scannen".');
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      video.srcObject = stream;
+      await video.play();
+      $('#scan-placeholder').hidden = true;
+      $('#btn-stop-camera').hidden = false;
+      $('#scan-result').hidden = true;
+      scanning = true;
+      requestAnimationFrame(scanLoop);
+    } catch (e) {
+      const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+      showScanError(denied
+        ? 'Geen toestemming voor de camera. Sta cameratoegang toe in je browserinstellingen.'
+        : 'De camera kon niet worden gestart.');
+      stopCamera();
+    }
+  }
+
+  function stopCamera() {
+    scanning = false;
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+    video.srcObject = null;
+    $('#scan-placeholder').hidden = false;
+    $('#btn-stop-camera').hidden = true;
+  }
+
+  async function decodeSource(source, w, h) {
+    if (detector) {
+      try {
+        const codes = await detector.detect(source);
+        if (codes.length) return codes[0].rawValue;
+        return null;
+      } catch (e) { /* val terug op jsQR */ }
+    }
+    const max = 1000;
+    const scale = Math.min(1, max / Math.max(w, h));
+    scanCanvas.width = Math.round(w * scale);
+    scanCanvas.height = Math.round(h * scale);
+    scanCtx.drawImage(source, 0, 0, scanCanvas.width, scanCanvas.height);
+    const img = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+    const res = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+    return res ? res.data : null;
+  }
+
+  let busy = false;
+  let lastTick = 0;
+  async function scanLoop(ts) {
+    if (!scanning) return;
+    if (!busy && ts - lastTick > 120 && video.readyState >= 2 && video.videoWidth) {
+      lastTick = ts;
+      busy = true;
+      try {
+        const value = await decodeSource(video, video.videoWidth, video.videoHeight);
+        if (value && scanning) {
+          onScanned(value);
+          busy = false;
+          return;
+        }
+      } catch (e) { /* volgende frame */ }
+      busy = false;
+    }
+    requestAnimationFrame(scanLoop);
+  }
+
+  function onScanned(value) {
+    stopCamera();
+    if (navigator.vibrate) navigator.vibrate(60);
+    lastScan = value;
+    const kind = QR.detectKind(value);
+    $('#scan-result-type').textContent = QR.KIND_LABELS[kind];
+    $('#scan-result-content').textContent = value;
+    const href = QR.openableHref(value);
+    const open = $('#btn-scan-open');
+    open.hidden = !href;
+    if (href) open.href = href;
+    $('#scan-result').hidden = false;
+    $('#scan-result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  $('#btn-start-camera').addEventListener('click', startCamera);
+  $('#btn-stop-camera').addEventListener('click', stopCamera);
+  $('#btn-scan-again').addEventListener('click', startCamera);
+  $('#btn-scan-copy').addEventListener('click', () => copy(lastScan));
+  $('#btn-scan-save').addEventListener('click', async () => {
+    if (!lastScan) return;
+    const item = await DB.add({ content: lastScan, kind: QR.detectKind(lastScan), source: 'scanned' });
+    toast('Opgeslagen in je kluis');
+    $('#scan-result').hidden = true;
+    showTab('vault');
+    openDetail(item.id);
+  });
+
+  $('#scan-file').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    showScanError('');
+    try {
+      const bitmap = await createImageBitmap(file);
+      const value = await decodeSource(bitmap, bitmap.width, bitmap.height);
+      if (value) onScanned(value);
+      else showScanError('Geen QR-code gevonden in deze afbeelding.');
+    } catch (err) {
+      showScanError('Deze afbeelding kon niet worden gelezen.');
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopCamera();
+  });
+
+  // ---------- Kluis ----------
+
+  async function renderVault() {
+    const list = $('#vault-list');
+    const q = $('#search').value.trim().toLowerCase();
+    const filter = $('#filter').value;
+    let items = await DB.all();
+    if (filter === 'fav') items = items.filter((i) => i.favorite);
+    if (filter === 'scanned' || filter === 'created') items = items.filter((i) => i.source === filter);
+    if (q) {
+      items = items.filter((i) => [i.title, i.content, i.notes].some((s) => (s || '').toLowerCase().includes(q)));
+    }
+    list.textContent = '';
+    const total = (await DB.all()).length;
+    $('#vault-empty').hidden = total > 0;
+    if (total > 0 && items.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'muted center-text';
+      li.textContent = 'Niets gevonden.';
+      list.appendChild(li);
+      return;
+    }
+    for (const item of items) {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.className = 'item';
+      btn.addEventListener('click', () => openDetail(item.id));
+
+      const thumb = document.createElement('div');
+      thumb.className = 'thumb';
+      try { thumb.innerHTML = QR.toSvg(item.content, 'L'); } catch (e) { thumb.textContent = '?'; }
+
+      const body = document.createElement('div');
+      body.className = 'item-body';
+      const title = document.createElement('div');
+      title.className = 'item-title';
+      title.textContent = (item.favorite ? '★ ' : '') + (item.title || QR.summary(item.content) || 'Zonder naam');
+      const sub = document.createElement('div');
+      sub.className = 'item-sub';
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = QR.KIND_LABELS[item.kind] || 'Tekst';
+      const meta = document.createElement('span');
+      meta.className = 'muted small';
+      meta.textContent = (item.title ? QR.summary(item.content) + ' · ' : '') + dateFmt.format(item.updatedAt);
+      sub.append(chip, meta);
+      body.append(title, sub);
+      btn.append(thumb, body);
+      li.appendChild(btn);
+      list.appendChild(li);
+    }
+  }
+
+  $('#search').addEventListener('input', renderVault);
+  $('#filter').addEventListener('change', renderVault);
+
+  // ---------- Detail / bewerken ----------
+
+  const dialog = $('#detail');
+  let detailId = null;
+
+  function refreshDetailQr() {
+    const content = $('#detail-content').value;
+    renderQrInto($('#detail-qr'), content, 'M');
+    const href = QR.openableHref(content);
+    const open = $('#btn-detail-open');
+    open.hidden = !href;
+    if (href) open.href = href;
+  }
+
+  async function openDetail(id) {
+    const item = await DB.get(id);
+    if (!item) return;
+    detailId = id;
+    $('#detail-title').value = item.title || '';
+    $('#detail-content').value = item.content;
+    $('#detail-notes').value = item.notes || '';
+    $('#detail-fav').checked = !!item.favorite;
+    $('#detail-meta').textContent =
+      (item.source === 'created' ? 'Gemaakt' : 'Gescand') + ' op ' + dateFmt.format(item.createdAt) +
+      (item.updatedAt !== item.createdAt ? ' · bewerkt op ' + dateFmt.format(item.updatedAt) : '');
+    refreshDetailQr();
+    if (!dialog.open) dialog.showModal();
+  }
+
+  $('#detail-content').addEventListener('input', refreshDetailQr);
+  $('#btn-detail-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+
+  $('#detail-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const content = $('#detail-content').value;
+    if (!content.trim()) { toast('Inhoud mag niet leeg zijn'); return; }
+    await DB.update(detailId, {
+      title: $('#detail-title').value.trim(),
+      content,
+      notes: $('#detail-notes').value,
+      favorite: $('#detail-fav').checked,
+      kind: QR.detectKind(content),
+    });
+    dialog.close();
+    toast('Wijzigingen opgeslagen');
+    renderVault();
+  });
+
+  $('#btn-detail-copy').addEventListener('click', () => copy($('#detail-content').value));
+  $('#btn-detail-download').addEventListener('click', () => {
+    const content = $('#detail-content').value;
+    if (content) downloadPng(content, $('#detail-title').value || QR.summary(content));
+  });
+  $('#btn-detail-delete').addEventListener('click', async () => {
+    if (!confirm('Deze QR-code verwijderen uit je kluis?')) return;
+    await DB.remove(detailId);
+    dialog.close();
+    toast('Verwijderd');
+    renderVault();
+  });
+
+  // ---------- Maken ----------
+
+  const FIELDS = {
+    text: [{ name: 'text', label: 'Tekst', type: 'textarea', placeholder: 'Typ je tekst' }],
+    url: [{ name: 'url', label: 'Link', type: 'url', placeholder: 'https://voorbeeld.nl' }],
+    wifi: [
+      { name: 'ssid', label: 'Netwerknaam (SSID)', type: 'text' },
+      { name: 'password', label: 'Wachtwoord', type: 'text' },
+      { name: 'enc', label: 'Beveiliging', type: 'select', options: [['WPA', 'WPA/WPA2/WPA3'], ['WEP', 'WEP'], ['nopass', 'Geen']] },
+      { name: 'hidden', label: 'Verborgen netwerk', type: 'checkbox' },
+    ],
+    email: [
+      { name: 'to', label: 'E-mailadres', type: 'email', placeholder: 'naam@voorbeeld.nl' },
+      { name: 'subject', label: 'Onderwerp', type: 'text' },
+      { name: 'body', label: 'Bericht', type: 'textarea' },
+    ],
+    tel: [{ name: 'number', label: 'Telefoonnummer', type: 'tel', placeholder: '+31 6 12345678' }],
+    sms: [
+      { name: 'number', label: 'Telefoonnummer', type: 'tel', placeholder: '+31 6 12345678' },
+      { name: 'body', label: 'Bericht', type: 'textarea' },
+    ],
+  };
+
+  function renderCreateFields() {
+    const kind = $('#create-kind').value;
+    const wrap = $('#create-fields');
+    wrap.textContent = '';
+    for (const f of FIELDS[kind]) {
+      const label = document.createElement('label');
+      label.className = f.type === 'checkbox' ? 'check' : 'field';
+      let input;
+      if (f.type === 'textarea') {
+        input = document.createElement('textarea');
+        input.rows = 3;
+      } else if (f.type === 'select') {
+        input = document.createElement('select');
+        for (const [v, t] of f.options) input.add(new Option(t, v));
+      } else {
+        input = document.createElement('input');
+        input.type = f.type;
+      }
+      input.name = f.name;
+      if (f.type !== 'checkbox') input.className = 'input';
+      if (f.placeholder) input.placeholder = f.placeholder;
+      if (f.type === 'checkbox') {
+        label.append(input, ' ' + f.label);
+      } else {
+        const span = document.createElement('span');
+        span.textContent = f.label;
+        label.append(span, input);
+      }
+      wrap.appendChild(label);
+    }
+    updateCreatePreview();
+  }
+
+  let createPayload = '';
+  function readCreateForm() {
+    const data = {};
+    $('#create-fields').querySelectorAll('[name]').forEach((el) => {
+      data[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+    });
+    return data;
+  }
+
+  function updateCreatePreview() {
+    const kind = $('#create-kind').value;
+    createPayload = QR.buildPayload(kind, readCreateForm());
+    const ok = renderQrInto($('#create-preview'), createPayload, $('#create-ecl').value);
+    $('#btn-create-save').disabled = !ok;
+    $('#btn-create-download').disabled = !ok;
+    $('#btn-create-share').disabled = !ok;
+  }
+
+  $('#create-kind').addEventListener('change', renderCreateFields);
+  $('#create-ecl').addEventListener('change', updateCreatePreview);
+  $('#create-form').addEventListener('input', (e) => {
+    if (e.target.id !== 'create-kind' && e.target.id !== 'create-ecl') updateCreatePreview();
+  });
+  $('#create-form').addEventListener('submit', (e) => e.preventDefault());
+
+  function createTitle() {
+    const kind = $('#create-kind').value;
+    const f = readCreateForm();
+    if (kind === 'wifi') return 'Wifi ' + (f.ssid || '');
+    return '';
+  }
+
+  $('#btn-create-save').addEventListener('click', async () => {
+    if (!createPayload) return;
+    const item = await DB.add({
+      content: createPayload,
+      kind: QR.detectKind(createPayload),
+      source: 'created',
+      title: createTitle(),
+    });
+    toast('Opgeslagen in je kluis');
+    showTab('vault');
+    openDetail(item.id);
+  });
+
+  $('#btn-create-download').addEventListener('click', () => {
+    if (createPayload) downloadPng(createPayload, createTitle() || QR.summary(createPayload), $('#create-ecl').value);
+  });
+
+  if (navigator.canShare) {
+    $('#btn-create-share').hidden = false;
+    $('#btn-create-share').addEventListener('click', () => {
+      if (!createPayload) return;
+      QR.toCanvas(createPayload, { size: 1024, ecl: $('#create-ecl').value }).toBlob(async (blob) => {
+        const file = new File([blob], 'qr-code.png', { type: 'image/png' });
+        try {
+          if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'QR-code' });
+          else await navigator.share({ text: createPayload });
+        } catch (e) { /* geannuleerd */ }
+      });
+    });
+  }
+
+  // ---------- Back-up ----------
+
+  $('#btn-export').addEventListener('click', async () => {
+    const items = await DB.all();
+    const blob = new Blob([JSON.stringify({ app: 'qrkluis', version: 1, exportedAt: new Date().toISOString(), items }, null, 2)],
+      { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'qrkluis-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  $('#import-file').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      const raw = Array.isArray(data) ? data : data.items;
+      if (!Array.isArray(raw)) throw new Error('ongeldig');
+      const now = Date.now();
+      const items = raw.filter((i) => i && typeof i.content === 'string' && i.content).map((i) => ({
+        id: typeof i.id === 'string' && i.id ? i.id : (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)),
+        title: String(i.title || ''),
+        content: i.content,
+        notes: String(i.notes || ''),
+        kind: QR.detectKind(i.content),
+        source: i.source === 'created' ? 'created' : 'scanned',
+        favorite: !!i.favorite,
+        createdAt: Number(i.createdAt) || now,
+        updatedAt: Number(i.updatedAt) || now,
+      }));
+      const n = await DB.importMany(items);
+      toast(n + ' QR-code' + (n === 1 ? '' : 's') + ' geïmporteerd');
+      renderVault();
+    } catch (err) {
+      toast('Dit is geen geldige QRkluis-back-up');
+    }
+  });
+
+  // ---------- Start ----------
+
+  renderCreateFields();
+  const initial = location.hash.slice(1);
+  showTab(['scan', 'vault', 'create'].includes(initial) ? initial : 'scan');
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+})();
