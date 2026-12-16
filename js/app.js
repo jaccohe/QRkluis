@@ -251,7 +251,7 @@
       const li = document.createElement('li');
       const btn = document.createElement('button');
       btn.className = 'fav';
-      btn.addEventListener('click', () => openDetail(item.id));
+      btn.addEventListener('click', () => openView(item.id));
       const thumb = document.createElement('div');
       thumb.className = 'thumb';
       try { thumb.innerHTML = QR.toSvg(item.content, 'L'); } catch (e) { thumb.textContent = '?'; }
@@ -290,7 +290,7 @@
       const li = document.createElement('li');
       const btn = document.createElement('button');
       btn.className = 'item';
-      btn.addEventListener('click', () => openDetail(item.id));
+      btn.addEventListener('click', () => openView(item.id));
 
       const thumb = document.createElement('div');
       thumb.className = 'thumb';
@@ -403,6 +403,7 @@
 
   const dialog = $('#detail');
   let detailId = null;
+  let returnToView = false;
 
   function refreshDetailQr() {
     const content = $('#detail-content').value;
@@ -413,7 +414,8 @@
     if (href) open.href = href;
   }
 
-  async function openDetail(id) {
+  async function openDetail(id, backToView) {
+    returnToView = !!backToView;
     const item = await DB.get(id);
     if (!item) return;
     detailId = id;
@@ -421,20 +423,86 @@
     $('#detail-content').value = item.content;
     $('#detail-notes').value = item.notes || '';
     $('#detail-fav').checked = !!item.favorite;
-    $('#detail-meta').textContent =
-      (item.source === 'created' ? 'Gemaakt' : 'Gescand') + ' op ' + dateFmt.format(item.createdAt) +
-      (item.updatedAt !== item.createdAt ? ' · bewerkt op ' + dateFmt.format(item.updatedAt) : '');
+    $('#detail-meta').textContent = metaText(item);
     refreshDetailQr();
     stopCamera();
     if (!dialog.open) dialog.showModal();
   }
 
-  $('#detail-content').addEventListener('input', refreshDetailQr);
-  $('#btn-detail-close').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
-  dialog.addEventListener('close', () => {
-    if (currentTab === 'scan') { renderFavorites(); autoStartCamera(); }
+  // ---------- Bekijken ----------
+
+  const viewDialog = $('#view');
+  let viewItem = null;
+
+  async function openView(id) {
+    const item = await DB.get(id);
+    if (!item) return;
+    viewItem = item;
+    $('#view-title').textContent = item.title || QR.summary(item.content) || 'QR-code';
+    renderQrInto($('#view-qr'), item.content, 'M');
+    $('#view-kind').textContent = QR.KIND_LABELS[item.kind] || 'Tekst';
+    $('#view-content').textContent = item.content;
+    $('#view-notes').textContent = item.notes || '';
+    $('#view-notes').hidden = !item.notes;
+    $('#view-meta').textContent = $('#detail-meta').textContent = metaText(item);
+    setFavButton(item.favorite);
+    const href = QR.openableHref(item.content);
+    const open = $('#btn-view-open');
+    open.hidden = !href;
+    if (href) open.href = href;
+    stopCamera();
+    if (!viewDialog.open) viewDialog.showModal();
+  }
+
+  function setFavButton(on) {
+    const b = $('#btn-view-fav');
+    b.textContent = on ? '★' : '☆';
+    b.setAttribute('aria-pressed', on);
+    b.setAttribute('aria-label', on ? 'Uit favorieten halen' : 'Favoriet maken');
+  }
+
+  function metaText(item) {
+    return (item.source === 'created' ? 'Gemaakt' : 'Gescand') + ' op ' + dateFmt.format(item.createdAt) +
+      (item.updatedAt !== item.createdAt ? ' · bewerkt op ' + dateFmt.format(item.updatedAt) : '');
+  }
+
+  $('#btn-view-close').addEventListener('click', () => viewDialog.close());
+  viewDialog.addEventListener('click', (e) => { if (e.target === viewDialog) viewDialog.close(); });
+  viewDialog.addEventListener('close', afterDialogClose);
+  $('#btn-view-copy').addEventListener('click', () => viewItem && copy(viewItem.content));
+  $('#btn-view-download').addEventListener('click', () => {
+    if (viewItem) downloadPng(viewItem.content, viewItem.title || QR.summary(viewItem.content));
   });
+  $('#btn-view-fav').addEventListener('click', async () => {
+    if (!viewItem) return;
+    viewItem = await DB.update(viewItem.id, { favorite: !viewItem.favorite });
+    setFavButton(viewItem.favorite);
+    toast(viewItem.favorite ? 'Toegevoegd aan favorieten' : 'Uit favorieten gehaald');
+    renderVault();
+    if (currentTab === 'scan') renderFavorites();
+  });
+  $('#btn-view-edit').addEventListener('click', () => {
+    if (!viewItem) return;
+    const id = viewItem.id;
+    viewDialog.close();
+    openDetail(id, true);
+  });
+
+  // Camera weer aanzetten als er geen venster meer open is.
+  function afterDialogClose() {
+    setTimeout(() => {
+      if (dialog.open || viewDialog.open) return;
+      if (currentTab === 'scan') { renderFavorites(); autoStartCamera(); }
+    }, 0);
+  }
+
+  $('#detail-content').addEventListener('input', refreshDetailQr);
+  $('#btn-detail-close').addEventListener('click', () => {
+    dialog.close();
+    if (returnToView) openView(detailId);
+  });
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', afterDialogClose);
 
   $('#detail-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -450,6 +518,7 @@
     dialog.close();
     toast('Wijzigingen opgeslagen');
     renderVault();
+    if (returnToView) openView(detailId);
     if (currentTab === 'history') renderHistory();
   });
 
