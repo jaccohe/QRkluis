@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>QRkluis</title>
+  <meta name="description" content="Scan, bewaar, bewerk en maak QR-codes. Werkt offline, alles blijft op je apparaat.">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="QRkluis">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="28" height="28">
+      <h1>QRkluis</h1>
+    </div>
+    <span id="offline-badge" class="badge" hidden>Offline</span>
+  </header>
+
+  <main>
+    <!-- SCANNEN -->
+    <section id="view-scan" class="view" data-view="scan">
+      <div class="scanner">
+        <video id="video" playsinline muted></video>
+        <div class="scan-frame" aria-hidden="true"></div>
+        <div id="scan-placeholder" class="scan-placeholder">
+          <p>Richt je camera op een QR-code.</p>
+          <button id="btn-start-camera" class="btn primary">Camera starten</button>
+        </div>
+      </div>
+      <div class="row center">
+        <button id="btn-stop-camera" class="btn ghost" hidden>Camera stoppen</button>
+        <label class="btn ghost file-btn">
+          Uit afbeelding scannen
+          <input id="scan-file" type="file" accept="image/*" hidden>
+        </label>
+      </div>
+      <p id="scan-error" class="error" hidden></p>
+
+      <div id="scan-result" class="card" hidden>
+        <div class="card-head">
+          <span id="scan-result-type" class="chip"></span>
+          <span class="muted small">Gescand</span>
+        </div>
+        <pre id="scan-result-content" class="content"></pre>
+        <div class="row wrap">
+          <button id="btn-scan-save" class="btn primary">Opslaan in kluis</button>
+          <a id="btn-scan-open" class="btn ghost" target="_blank" rel="noopener noreferrer" hidden>Openen</a>
+          <button id="btn-scan-copy" class="btn ghost">Kopiëren</button>
+          <button id="btn-scan-again" class="btn ghost">Opnieuw scannen</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- KLUIS -->
+    <section id="view-vault" class="view" data-view="vault" hidden>
+      <div class="row">
+        <input id="search" type="search" class="input grow" placeholder="Zoeken in je kluis…" aria-label="Zoeken">
+        <select id="filter" class="input" aria-label="Filter">
+          <option value="all">Alles</option>
+          <option value="fav">Favorieten</option>
+          <option value="scanned">Gescand</option>
+          <option value="created">Gemaakt</option>
+        </select>
+      </div>
+      <ul id="vault-list" class="list"></ul>
+      <div id="vault-empty" class="empty" hidden>
+        <p>Je kluis is nog leeg.</p>
+        <p class="muted">Scan of maak een QR-code en sla hem op.</p>
+      </div>
+      <div class="row center wrap backup">
+        <button id="btn-export" class="btn ghost small">Back-up exporteren</button>
+        <label class="btn ghost small file-btn">
+          Back-up importeren
+          <input id="import-file" type="file" accept="application/json,.json" hidden>
+        </label>
+      </div>
+    </section>
+
+    <!-- MAKEN -->
+    <section id="view-create" class="view" data-view="create" hidden>
+      <form id="create-form" class="card" autocomplete="off">
+        <label class="field">
+          <span>Soort</span>
+          <select id="create-kind" class="input">
+            <option value="text">Tekst</option>
+            <option value="url">Link</option>
+            <option value="wifi">Wifi</option>
+            <option value="email">E-mail</option>
+            <option value="tel">Telefoon</option>
+            <option value="sms">Sms</option>
+          </select>
+        </label>
+        <div id="create-fields"></div>
+        <label class="field">
+          <span>Foutcorrectie</span>
+          <select id="create-ecl" class="input">
+            <option value="L">Laag (7%)</option>
+            <option value="M" selected>Middel (15%)</option>
+            <option value="Q">Hoog (25%)</option>
+            <option value="H">Zeer hoog (30%)</option>
+          </select>
+        </label>
+      </form>
+      <div class="card preview">
+        <div id="create-preview" class="qr-box"><p class="muted">Vul iets in om een QR-code te zien.</p></div>
+        <div class="row center wrap">
+          <button id="btn-create-save" class="btn primary" disabled>Opslaan in kluis</button>
+          <button id="btn-create-download" class="btn ghost" disabled>Download PNG</button>
+          <button id="btn-create-share" class="btn ghost" disabled hidden>Delen</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar" role="tablist">
+    <button class="tab active" data-tab="scan" role="tab" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>
+      <span>Scannen</span>
+    </button>
+    <button class="tab" data-tab="vault" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5V7M15.5 12H17M12 15.5V17M8.5 12H7"/></svg>
+      <span>Kluis</span>
+    </button>
+    <button class="tab" data-tab="create" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 17h6M17 14v6"/></svg>
+      <span>Maken</span>
+    </button>
+  </nav>
+
+  <!-- DETAIL / BEWERKEN -->
+  <dialog id="detail" class="sheet">
+    <form id="detail-form" method="dialog">
+      <div class="sheet-head">
+        <h2>QR-code</h2>
+        <button type="button" id="btn-detail-close" class="icon-btn" aria-label="Sluiten">✕</button>
+      </div>
+      <div id="detail-qr" class="qr-box"></div>
+      <label class="field">
+        <span>Naam</span>
+        <input id="detail-title" class="input" maxlength="120" placeholder="Bijv. Wifi thuis">
+      </label>
+      <label class="field">
+        <span>Inhoud</span>
+        <textarea id="detail-content" class="input" rows="4" required></textarea>
+      </label>
+      <label class="field">
+        <span>Notitie</span>
+        <textarea id="detail-notes" class="input" rows="2" placeholder="Optioneel"></textarea>
+      </label>
+      <label class="check">
+        <input id="detail-fav" type="checkbox"> Favoriet
+      </label>
+      <p id="detail-meta" class="muted small"></p>
+      <div class="row wrap">
+        <button type="submit" id="btn-detail-save" class="btn primary">Opslaan</button>
+        <a id="btn-detail-open" class="btn ghost" target="_blank" rel="noopener noreferrer" hidden>Openen</a>
+        <button type="button" id="btn-detail-copy" class="btn ghost">Kopiëren</button>
+        <button type="button" id="btn-detail-download" class="btn ghost">Download PNG</button>
+        <button type="button" id="btn-detail-delete" class="btn danger">Verwijderen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <canvas id="scan-canvas" hidden></canvas>
+  <script src="vendor/qrcode.js"></script>
+  <script src="vendor/jsQR.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/qr.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
