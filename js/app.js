@@ -81,6 +81,7 @@
     if (name !== 'scan') stopCamera();
     if (name === 'scan') { renderFavorites(); autoStartCamera(); }
     if (name === 'vault') renderVault();
+    if (name === 'history') renderHistory();
     if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
   }
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
@@ -188,6 +189,7 @@
     if (navigator.vibrate) navigator.vibrate(60);
     lastScan = value;
     const kind = QR.detectKind(value);
+    DB.logScan(value, kind).catch(() => {});
     $('#scan-result-type').textContent = QR.KIND_LABELS[kind];
     $('#scan-result-content').textContent = value;
     const href = QR.openableHref(value);
@@ -318,6 +320,85 @@
   $('#search').addEventListener('input', renderVault);
   $('#filter').addEventListener('change', renderVault);
 
+  // ---------- Geschiedenis ----------
+
+  function smallBtn(label, onClick, cls) {
+    const b = document.createElement('button');
+    b.className = 'btn ghost' + (cls ? ' ' + cls : '');
+    b.textContent = label;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  async function renderHistory() {
+    const list = $('#history-list');
+    const q = $('#history-search').value.trim().toLowerCase();
+    const all = await DB.history();
+    const saved = new Set((await DB.all()).map((i) => i.content));
+    const items = q ? all.filter((i) => i.content.toLowerCase().includes(q)) : all;
+    list.textContent = '';
+    $('#history-empty').hidden = all.length > 0;
+    $('#btn-history-clear').hidden = all.length === 0;
+    if (all.length && !items.length) {
+      const li = document.createElement('li');
+      li.className = 'muted center-text';
+      li.textContent = 'Niets gevonden.';
+      list.appendChild(li);
+      return;
+    }
+    for (const h of items) {
+      const li = document.createElement('li');
+      li.className = 'hist';
+      const head = document.createElement('div');
+      head.className = 'item-sub';
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = QR.KIND_LABELS[h.kind] || 'Tekst';
+      const time = document.createElement('span');
+      time.className = 'muted small';
+      time.textContent = dateFmt.format(h.scannedAt) + (saved.has(h.content) ? ' · in kluis' : '');
+      head.append(chip, time);
+      const content = document.createElement('p');
+      content.className = 'hist-content';
+      content.textContent = h.kind === 'wifi' || h.kind === 'contact' ? QR.summary(h.content) : h.content;
+      const actions = document.createElement('div');
+      actions.className = 'hist-actions';
+      if (!saved.has(h.content)) {
+        actions.appendChild(smallBtn('Opslaan in kluis', async () => {
+          const item = await DB.add({ content: h.content, kind: h.kind, source: 'scanned', createdAt: h.scannedAt });
+          toast('Opgeslagen in je kluis');
+          await renderHistory();
+          openDetail(item.id);
+        }, 'primary'));
+      }
+      const href = QR.openableHref(h.content);
+      if (href) {
+        const a = document.createElement('a');
+        a.className = 'btn ghost';
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = 'Openen';
+        actions.appendChild(a);
+      }
+      actions.appendChild(smallBtn('Kopiëren', () => copy(h.content)));
+      actions.appendChild(smallBtn('Verwijderen', async () => {
+        await DB.removeHistory(h.id);
+        renderHistory();
+      }, 'danger'));
+      li.append(head, content, actions);
+      list.appendChild(li);
+    }
+  }
+
+  $('#history-search').addEventListener('input', renderHistory);
+  $('#btn-history-clear').addEventListener('click', async () => {
+    if (!confirm('De hele scangeschiedenis wissen? Je kluis blijft bewaard.')) return;
+    await DB.clearHistory();
+    toast('Geschiedenis gewist');
+    renderHistory();
+  });
+
   // ---------- Detail / bewerken ----------
 
   const dialog = $('#detail');
@@ -369,6 +450,7 @@
     dialog.close();
     toast('Wijzigingen opgeslagen');
     renderVault();
+    if (currentTab === 'history') renderHistory();
   });
 
   $('#btn-detail-copy').addEventListener('click', () => copy($('#detail-content').value));
@@ -552,7 +634,7 @@
 
   renderCreateFields();
   const initial = location.hash.slice(1);
-  showTab(['scan', 'vault', 'create'].includes(initial) ? initial : 'scan');
+  showTab(['scan', 'vault', 'history', 'create'].includes(initial) ? initial : 'scan');
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

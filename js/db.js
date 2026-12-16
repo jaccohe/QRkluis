@@ -3,7 +3,9 @@
   'use strict';
 
   const DB_NAME = 'qrkluis';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
+  const HISTORY = 'history';
+  const HISTORY_MAX = 500;
   const STORE = 'codes';
   let dbPromise = null;
 
@@ -17,6 +19,9 @@
           const store = db.createObjectStore(STORE, { keyPath: 'id' });
           store.createIndex('updatedAt', 'updatedAt');
         }
+        if (!db.objectStoreNames.contains(HISTORY)) {
+          db.createObjectStore(HISTORY, { keyPath: 'id' }).createIndex('scannedAt', 'scannedAt');
+        }
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -24,10 +29,11 @@
     return dbPromise;
   }
 
-  function tx(mode, fn) {
+  function tx(mode, fn, storeName) {
     return open().then((db) => new Promise((resolve, reject) => {
-      const t = db.transaction(STORE, mode);
-      const store = t.objectStore(STORE);
+      const name = storeName || STORE;
+      const t = db.transaction(name, mode);
+      const store = t.objectStore(name);
       let result;
       let failure = null;
       Promise.resolve(fn(store)).then((r) => { result = r; }, (err) => {
@@ -89,6 +95,26 @@
     importMany(items) {
       return tx('readwrite', (s) => Promise.all(items.map((i) => reqToPromise(s.put(i))))
         .then(() => items.length));
+    },
+
+    // Scangeschiedenis: elke scan wordt automatisch bewaard, los van de kluis.
+    history() {
+      return tx('readonly', (s) => reqToPromise(s.getAll()), HISTORY)
+        .then((items) => items.sort((a, b) => b.scannedAt - a.scannedAt));
+    },
+    logScan(content, kind) {
+      const entry = { id: newId(), content, kind, scannedAt: Date.now() };
+      return tx('readwrite', (s) => reqToPromise(s.put(entry)).then(() => reqToPromise(s.getAll())).then((all) => {
+        if (all.length <= HISTORY_MAX) return;
+        all.sort((a, b) => a.scannedAt - b.scannedAt);
+        return Promise.all(all.slice(0, all.length - HISTORY_MAX).map((i) => reqToPromise(s.delete(i.id))));
+      }), HISTORY).then(() => entry);
+    },
+    removeHistory(id) {
+      return tx('readwrite', (s) => reqToPromise(s.delete(id)), HISTORY);
+    },
+    clearHistory() {
+      return tx('readwrite', (s) => reqToPromise(s.clear()), HISTORY);
     },
   };
 
