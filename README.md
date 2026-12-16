@@ -1,6 +1,6 @@
 # QRkluis
 
-**Versie 1.1.0** · Live op GitHub Pages: **<https://jaccohe.github.io/qrkluis/>**
+**Versie 1.1.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
 
 Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te **bewerken** en zelf te **maken**. Werkt offline dankzij een service worker. Er gaat niets naar een server: alles staat in IndexedDB in je eigen browser.
 
@@ -25,7 +25,7 @@ en open <http://localhost:8000>. De camera en de service worker werken alleen vi
 
 ## Online
 
-De app draait op GitHub Pages: <https://jaccohe.github.io/qrkluis/>. Pages publiceert de branch `main` (map `/`), dus elke merge naar `main` staat binnen een paar minuten live. Open de link op je telefoon en kies "Toevoegen aan beginscherm" om hem als app te installeren.
+De app draait op GitHub Pages: <https://jaccohe.github.io/QRkluis/>. Pages publiceert de branch `main` (map `/`), dus elke merge naar `main` staat binnen een paar minuten live. Open de link op je telefoon en kies "Toevoegen aan beginscherm" om hem als app te installeren.
 
 ## Versies en updates
 
