@@ -1,5 +1,5 @@
 // Service worker: bewaart de app in de cache zodat hij offline werkt.
-const CACHE = 'qrkluis-v1';
+const CACHE = 'qrkluis-v2';
 const ASSETS = [
   './',
   'index.html',
