@@ -441,3 +441,10 @@ mark.hl { background: #fde68a; color: inherit; border-radius: 2px; }
 .dec-endrow { display: flex; align-items: center; gap: 6px; justify-content: center; font-size: 0.8rem; font-weight: 700; padding: 6px; border-radius: 8px; }
 .dec-endrow.ok { color: var(--end-ok); border: 2px dashed var(--end-ok); }
 .dec-endrow.missing { color: var(--end-miss); border: 2px dashed var(--end-miss); }
+
+/* Gegevens aanpassen volgens sjabloon */
+.fill-form { display: flex; flex-direction: column; gap: 8px; }
+.fill-group { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fill-group legend { font-size: 0.8rem; font-weight: 700; color: var(--muted); padding: 0 4px; }
+.fill-group.grp-alt { background: rgba(37, 99, 235, 0.07); }
+.fill-form .input.changed { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.18); }

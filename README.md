@@ -1,6 +1,6 @@
 # QRkluis
 
-**Versie 1.8.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
+**Versie 1.9.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
 
 Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te **bewerken** en zelf te **maken**. Werkt offline dankzij een service worker. Er gaat niets naar een server: alles staat in IndexedDB in je eigen browser.
 
@@ -11,6 +11,7 @@ Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te *
 - **Geschiedenis**: elke scan wordt automatisch bewaard (de laatste 500), ook als je hem niet in de kluis zet. Zoeken, openen, kopiëren, alsnog opslaan in de kluis of wissen.
 - **Bekijken**: tik op een code in de kluis of bij favorieten voor een groot bekijkvenster met openen, kopiëren, downloaden en favoriet maken.
 - **Ontleden**: knop bij een scan, in het bekijkvenster en in de geschiedenis. Toont onzichtbare tekens (zoals GS), splitst op een scheidingsteken (automatisch herkend of zelf gekozen, ook een eigen teken, of meerdere tekens tegelijk), optioneel in sleutel en waarde, en leest GS1-codes (GTIN, batch, vervaldatum, enz.) uit. Geef de velden namen en bewaar dat als **sjabloon**: codes met dezelfde opbouw worden daarna vanzelf zo ontleed. Sjablonen gaan mee in de back-up.
+- **Gegevens aanpassen**: past een code op een sjabloon, dan verschijnt bij de scan en in het bekijkvenster de knop *Gegevens aanpassen*. Je ziet alleen de velden, in groepen per scheidingsteken, met een live voorbeeld. Sla op over de bestaande code of als nieuwe code.
 - **Bewerken**: via de knop Bewerken pas naam, inhoud en notitie aan; de QR-code wordt live opnieuw getekend. Openen, kopiëren, downloaden als PNG of verwijderen.
 - **Maken**: QR-code of Data Matrix, met tekst, link, wifi, e-mail, telefoon en sms, met keuze voor foutcorrectie. Downloaden als PNG, delen (waar de browser dat kan) of opslaan in de kluis. Gemaakt met [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator).
 - **Sjablonen**: onder Maken bij *Mijn sjablonen* maak, bewerk en verwijder je sjablonen, ook zonder eerst een code te scannen: naam, scheidingsteken, optioneel sleutel/waarde-teken en voorvoegsel, en de velden (met optioneel een vaste waarde en een eigen scheidingsteken naar het volgende veld, bijv. `PKG|123;2026-12-17#Amsterdam`). Kies een sjabloon bij *Soort* om er een nieuwe code mee te maken. Met *Delen als QR* deel je een sjabloon; scan die QR op een ander apparaat en tik *Sjabloon importeren*. De QR bevat de tekst `QRKLUIS:SJABLOON:1:` gevolgd door JSON.
@@ -37,6 +38,7 @@ Het versienummer staat op twee plekken die gelijk moeten blijven: `js/version.js
 
 | Versie | Wijzigingen |
 | --- | --- |
+| 1.9.0 | Gegevens aanpassen: past een gescande of opgeslagen code op een sjabloon, dan pas je de waarden aan in een eenvoudig formulier met groepen, zonder sjablooninstellingen; opslaan over de bestaande code of als nieuwe. Opgeslagen sjablonen staan nu direct na het openen van de app bij Maken |
 | 1.8.0 | Eindteken in sjablonen en bij Ontleden: zie of het einde van de code is bereikt; bij een 2de of 3de scheidingsteken een gekleurde scheidslijn tussen groepen velden; scheidingstekens in kleur in de ruwe inhoud |
 | 1.7.1 | Meerdere eigen tekens typen in één tekstvak (`|;#`), reeksen met spaties ertussen (`:: ;;`), onzichtbare tekens als `\x1D`, `\t`, `\n`; eigen teken per veld in de sjablooneditor |
 | 1.7.0 | Meerdere scheidingstekens: per veld een eigen teken in sjablonen, en in Ontleden splitsen op meerdere tekens tegelijk. Overzichtelijk bij veel data: compacte tabel, zoeken in velden, lege velden verbergen, ruwe inhoud inklapbaar, lange inhoud ingeklapt |
