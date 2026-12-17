@@ -127,6 +127,7 @@
   let scanning = false;
   let lastScan = '';
   let lastFormat = 'qr';
+  let lastFromPhone = false;
   let detector = null;
   let detectorHasDataMatrix = false;
 
@@ -254,15 +255,24 @@
     requestAnimationFrame(scanLoop);
   }
 
-  function onScanned(value, format) {
+  // fromPhone: de scan is via een koppeling van je telefoon ontvangen.
+  function onScanned(value, format, fromPhone) {
     stopCamera();
-    if (navigator.vibrate) navigator.vibrate(60);
+    if (navigator.vibrate && !fromPhone) navigator.vibrate(60);
     lastScan = value;
     lastFormat = format || 'qr';
+    lastFromPhone = !!fromPhone;
     const kind = QR.detectKind(value);
-    DB.logScan(value, kind, lastFormat).catch(() => {});
-    $('#scan-result-type').textContent = QR.KIND_LABELS[kind];
+    const pairCode = Link.isPairCode(value);
+    // Een koppelcode bevat een geheim: niet in de geschiedenis zetten en niet doorsturen.
+    if (!pairCode) DB.logScan(value, kind, lastFormat).catch(() => {});
+    $('#scan-result-type').textContent = pairCode ? 'Koppelcode' : QR.KIND_LABELS[kind];
     $('#scan-result-format').textContent = FORMAT_NAMES[lastFormat];
+    $('#scan-result-from').textContent = fromPhone ? 'Van je telefoon' : 'Gescand';
+    $('#btn-scan-pair').hidden = !pairCode;
+    $('#btn-scan-save').hidden = pairCode;
+    $('#btn-scan-decode').hidden = pairCode;
+    $('#btn-scan-send').hidden = pairCode || fromPhone || !Link.isPhone();
     $('#btn-scan-import-tpl').hidden = !Decoder.isTemplateCode(value);
     $('#btn-scan-fill').hidden = !fillTemplateFor(value);
     showContent($('#scan-result-content'), $('#btn-scan-more'), value);
@@ -272,6 +282,30 @@
     if (href) open.href = href;
     $('#scan-result').hidden = false;
     $('#scan-result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (!pairCode && !fromPhone && Link.autoSend()) sendToComputer(value, lastFormat);
+  }
+
+  async function sendToComputer(value, format) {
+    if (!Link.canSend()) {
+      toast('Niet verbonden met je computer');
+      return;
+    }
+    toast(await Link.send(value, format) ? 'Naar je computer gestuurd' : 'Versturen naar je computer mislukt');
+  }
+
+  // Scan ontvangen van de gekoppelde telefoon (op de computer).
+  async function onReceivedFromPhone(value, format) {
+    if (format === 'datamatrix') await QR.ready('datamatrix').catch(() => {});
+    onScanned(value, format, true);
+    if (currentTab !== 'scan') showTab('scan');
+    if (Link.autoCopy()) {
+      try {
+        await navigator.clipboard.writeText(value);
+        toast('Ontvangen van je telefoon en gekopieerd');
+        return;
+      } catch (e) { /* kopiëren mag alleen als het venster actief is */ }
+    }
+    toast('Ontvangen van je telefoon');
   }
 
   $('#btn-start-camera').addEventListener('click', startCamera);
@@ -281,6 +315,12 @@
   $('#btn-scan-decode').addEventListener('click', () => lastScan && openDecoder(lastScan));
   $('#btn-scan-fill').addEventListener('click', () => lastScan && openFill(lastScan, { format: lastFormat }));
   $('#btn-scan-import-tpl').addEventListener('click', () => lastScan && importTemplateCode(lastScan));
+  $('#btn-scan-send').addEventListener('click', () => lastScan && sendToComputer(lastScan, lastFormat));
+  $('#btn-scan-pair').addEventListener('click', async () => {
+    if (!lastScan || !Link.isPairCode(lastScan)) return;
+    $('#scan-result').hidden = true;
+    await Link.pairWithCode(lastScan);
+  });
   $('#btn-scan-save').addEventListener('click', async () => {
     if (!lastScan) return;
     const item = await DB.add({ content: lastScan, kind: QR.detectKind(lastScan), source: 'scanned', format: lastFormat });
@@ -1039,7 +1079,7 @@
   // Camera weer aanzetten als er geen venster meer open is.
   function afterDialogClose() {
     setTimeout(() => {
-      if ([dialog, viewDialog, decDialog, $('#tpl-editor'), $('#tpl-qr'), $('#fill'), $('#help')].some((d) => d.open)) return;
+      if ([dialog, viewDialog, decDialog, $('#tpl-editor'), $('#tpl-qr'), $('#fill'), $('#help'), $('#link')].some((d) => d.open)) return;
       if (currentTab === 'scan') { renderFavorites(); autoStartCamera(); }
     }, 0);
   }
@@ -1758,6 +1798,18 @@
   // ---------- Start ----------
 
   $('#app-version').textContent = window.QRKLUIS_VERSION || '';
+
+  Link.init({
+    toast,
+    onReceive: onReceivedFromPhone,
+    onChange: () => {
+      if (lastScan && !Link.isPairCode(lastScan)) $('#btn-scan-send').hidden = lastFromPhone || !Link.isPhone();
+    },
+    scanPairCode: () => { $('#scan-result').hidden = true; showTab('scan'); autoStartCamera(); },
+  });
+  Link.dialog.addEventListener('close', afterDialogClose);
+  $('#btn-link').addEventListener('click', stopCamera);
+  $('#link-bar').addEventListener('click', stopCamera);
 
   renderCreateFields();
   loadTemplates();

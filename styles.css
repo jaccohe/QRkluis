@@ -463,3 +463,28 @@ mark.hl { background: #fde68a; color: inherit; border-radius: 2px; }
 .help-list code { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 0.85em; }
 .end-ok-text { color: var(--end-ok); font-weight: 700; }
 .end-miss-text { color: var(--end-miss); font-weight: 700; }
+
+/* Koppelen: telefoon en computer */
+.link-btn { position: relative; width: 36px; height: 36px; padding: 0; color: var(--muted); }
+.link-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.link-btn.on, .link-btn.wait { color: var(--accent); }
+.link-btn.on::after, .link-btn.wait::after {
+  content: ""; position: absolute; top: 4px; right: 2px; width: 9px; height: 9px; border-radius: 50%;
+  background: #16a34a; border: 2px solid var(--bg);
+}
+.link-btn.wait::after { background: #d97706; }
+.link-bar {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer;
+  font: inherit; font-size: 0.9rem; color: var(--text); padding: 10px 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.link-bar[hidden] { display: none; }
+.link-bar .dot, .link-status::before { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.link-bar.connected .dot, .link-status.connected::before { background: #16a34a; }
+.link-bar.connecting .dot, .link-bar.waiting .dot, .link-status.connecting::before, .link-status.waiting::before { background: #d97706; }
+.link-bar.error .dot, .link-bar.offline .dot, .link-status.error::before, .link-status.offline::before { background: var(--danger); }
+.link-status { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.link-status::before { content: ""; display: inline-block; }
+#link-none p, #link-state p { margin: 8px 0; }
+#link-state .check { margin: 8px 0; }
+.small-list { margin: 6px 0; padding-left: 20px; font-size: 0.92rem; line-height: 1.5; }
