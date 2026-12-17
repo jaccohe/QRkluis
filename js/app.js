@@ -1039,7 +1039,7 @@
   // Camera weer aanzetten als er geen venster meer open is.
   function afterDialogClose() {
     setTimeout(() => {
-      if ([dialog, viewDialog, decDialog, $('#tpl-editor'), $('#tpl-qr'), $('#fill')].some((d) => d.open)) return;
+      if ([dialog, viewDialog, decDialog, $('#tpl-editor'), $('#tpl-qr'), $('#fill'), $('#help')].some((d) => d.open)) return;
       if (currentTab === 'scan') { renderFavorites(); autoStartCamera(); }
     }, 0);
   }
@@ -1719,6 +1719,41 @@
       toast('Dit is geen geldige QRkluis-back-up');
     }
   });
+
+  // ---------- Help ----------
+
+  const helpDialog = $('#help');
+
+  function openHelp(topic, scroll) {
+    $('#help-search').value = '';
+    filterHelp();
+    helpDialog.querySelectorAll('details').forEach((d) => { d.open = d.dataset.topic === topic; });
+    $('#help-version').textContent = window.QRKLUIS_VERSION || '';
+    stopCamera();
+    if (!helpDialog.open) helpDialog.showModal();
+    const target = topic && document.getElementById('help-' + topic);
+    helpDialog.scrollTop = 0;
+    if (target && scroll) setTimeout(() => target.scrollIntoView({ block: 'start' }), 0);
+  }
+
+  function filterHelp() {
+    const q = $('#help-search').value.trim().toLowerCase();
+    let shown = 0;
+    helpDialog.querySelectorAll('details').forEach((d) => {
+      const hit = !q || d.textContent.toLowerCase().includes(q);
+      d.hidden = !hit;
+      if (q) d.open = hit;
+      if (hit) shown++;
+    });
+    $('#help-none').hidden = shown > 0;
+  }
+
+  $('#btn-help').addEventListener('click', () => openHelp(currentTab === 'scan' ? 'start' : currentTab));
+  document.querySelectorAll('[data-help]').forEach((b) => b.addEventListener('click', () => openHelp(b.dataset.help, true)));
+  $('#help-search').addEventListener('input', filterHelp);
+  $('#btn-help-close').addEventListener('click', () => helpDialog.close());
+  helpDialog.addEventListener('click', (e) => { if (e.target === helpDialog) helpDialog.close(); });
+  helpDialog.addEventListener('close', afterDialogClose);
 
   // ---------- Start ----------
 

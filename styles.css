@@ -448,3 +448,18 @@ mark.hl { background: #fde68a; color: inherit; border-radius: 2px; }
 .fill-group legend { font-size: 0.8rem; font-weight: 700; color: var(--muted); padding: 0 4px; }
 .fill-group.grp-alt { background: rgba(37, 99, 235, 0.07); }
 .fill-form .input.changed { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.18); }
+
+/* Help */
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+.help-btn { font-weight: 800; font-size: 1.05rem; color: var(--accent); border: 2px solid var(--accent); width: 34px; height: 34px; line-height: 1; padding: 0; }
+.help-btn.small-help { width: 28px; height: 28px; font-size: 0.9rem; margin-left: auto; margin-right: 6px; flex: none; }
+.help-list { display: flex; flex-direction: column; gap: 8px; }
+.help-list details { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--bg); }
+.help-list details[hidden] { display: none; }
+.help-list summary { cursor: pointer; font-weight: 700; }
+.help-list details[open] summary { margin-bottom: 6px; color: var(--accent); }
+.help-list p, .help-list ul, .help-list ol { margin: 6px 0; font-size: 0.92rem; line-height: 1.5; }
+.help-list ul, .help-list ol { padding-left: 20px; }
+.help-list code { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 0.85em; }
+.end-ok-text { color: var(--end-ok); font-weight: 700; }
+.end-miss-text { color: var(--end-miss); font-weight: 700; }
