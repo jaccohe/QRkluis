@@ -414,3 +414,5 @@ mark.hl { background: #fde68a; color: inherit; border-radius: 2px; }
 .link-btn { align-self: flex-start; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.88rem; font-weight: 600; padding: 0; cursor: pointer; }
 .dec-fields.compact .dec-value { word-break: break-word; }
 .dec-fields.compact .dec-field { grid-template-columns: 24px minmax(72px, 30%) 1fr auto; }
+.tpl-field-sep .tpl-fsep-custom { min-height: 32px; padding: 2px 8px; font-size: 0.85rem; flex: 1; }
+.muted code { font-size: 0.85em; background: var(--bg); padding: 0 3px; border-radius: 3px; }

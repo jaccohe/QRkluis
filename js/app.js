@@ -550,15 +550,16 @@
 
   function multiSeparators() {
     const seps = multiSelection().map((id) => Decoder.SEPARATORS.find((s) => s.id === id).value);
-    const extra = $('#dec-multi-custom').value;
-    if (extra) seps.push(extra);
+    for (const extra of Decoder.parseSepList($('#dec-multi-custom').value)) {
+      if (!seps.includes(extra)) seps.push(extra);
+    }
     return seps;
   }
 
   function currentSeparator() {
     const v = $('#dec-sep').value;
     if (v === 'auto') { const d = Decoder.detectSeparator(dec.content); return d ? d.value : ''; }
-    if (v === 'custom') return $('#dec-custom').value;
+    if (v === 'custom') return Decoder.unescapeSep($('#dec-custom').value);
     if (v === 'none' || v === 'gs1' || v === 'multi' || v === 'template') return '';
     const s = Decoder.SEPARATORS.find((x) => x.id === v);
     return s ? s.value : '';
@@ -700,7 +701,7 @@
     } else if (t) {
       const known = Decoder.SEPARATORS.find((s) => s.value === t.separator);
       $('#dec-sep').value = known ? known.id : 'custom';
-      $('#dec-custom').value = known ? '' : t.separator;
+      $('#dec-custom').value = known ? '' : escapeSep(t.separator);
       $('#dec-kv').value = t.kv || '';
       renderDecoder(t.fieldNames || []);
     }
@@ -1190,7 +1191,7 @@
 
   function tplSeparator() {
     const v = $('#tpl-sep').value;
-    if (v === 'custom') return $('#tpl-custom').value;
+    if (v === 'custom') return Decoder.unescapeSep($('#tpl-custom').value);
     const s = Decoder.SEPARATORS.find((x) => x.id === v);
     return s ? s.value : '';
   }
@@ -1198,6 +1199,18 @@
   function fillSepOptions(sel, withDefault) {
     if (withDefault) sel.add(new Option('Standaard', ''));
     for (const s of Decoder.SEPARATORS) sel.add(new Option(s.label, s.id));
+  }
+
+  // Toont onzichtbare tekens als \x1D enz., zodat ze in een tekstvak passen.
+  function escapeSep(sep) {
+    return Array.from(sep, (ch) => {
+      const c = ch.codePointAt(0);
+      if (ch === '\\') return '\\\\';
+      if (ch === '\t') return '\\t';
+      if (ch === '\n') return '\\n';
+      if (c < 0x20 || c === 0x7f) return '\\x' + c.toString(16).padStart(2, '0').toUpperCase();
+      return ch;
+    }).join('');
   }
 
   function addTplField(name, def, sepAfter) {
@@ -1227,9 +1240,17 @@
     sepSel.className = 'input tpl-fsep';
     fillSepOptions(sepSel, true);
     const known = sepAfter && Decoder.SEPARATORS.find((s) => s.value === sepAfter);
-    sepSel.value = known ? known.id : '';
-    sepSel.addEventListener('change', updateTplExample);
-    sepRow.append('daarna:', sepSel);
+    sepSel.add(new Option('Eigen…', 'custom'));
+    const sepCustom = document.createElement('input');
+    sepCustom.className = 'input mono tpl-fsep-custom';
+    sepCustom.maxLength = 20;
+    sepCustom.placeholder = 'bijv. :: of \\x1D';
+    sepCustom.setAttribute('aria-label', 'Eigen scheidingsteken na dit veld');
+    sepSel.value = known ? known.id : (sepAfter ? 'custom' : '');
+    sepCustom.value = !known && sepAfter ? escapeSep(sepAfter) : '';
+    sepCustom.hidden = sepSel.value !== 'custom';
+    sepSel.addEventListener('change', () => { sepCustom.hidden = sepSel.value !== 'custom'; updateTplExample(); });
+    sepRow.append('daarna:', sepSel, sepCustom);
     li.append(num, n, d, rm, sepRow);
     $('#tpl-fields').appendChild(li);
     renumberTplFields();
@@ -1252,6 +1273,7 @@
       fieldDefaults: rows.map((r) => r.querySelector('.tpl-fdef').value),
       separators: rows.slice(0, -1).map((r) => {
         const id = r.querySelector('.tpl-fsep').value;
+        if (id === 'custom') return Decoder.unescapeSep(r.querySelector('.tpl-fsep-custom').value);
         const s = id && Decoder.SEPARATORS.find((x) => x.id === id);
         return s ? s.value : '';
       }),
@@ -1273,7 +1295,7 @@
     $('#tpl-name').value = t ? t.name : '';
     const known = t && Decoder.SEPARATORS.find((s) => s.value === t.separator);
     $('#tpl-sep').value = !t ? 'pipe' : (known ? known.id : 'custom');
-    $('#tpl-custom').value = t && !known ? t.separator : '';
+    $('#tpl-custom').value = t && !known ? escapeSep(t.separator) : '';
     $('#tpl-kv').value = t ? (t.kv || '') : '';
     $('#tpl-prefix').value = t ? (t.prefix || '') : '';
     $('#tpl-fields').textContent = '';

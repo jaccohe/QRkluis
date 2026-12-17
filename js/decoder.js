@@ -51,6 +51,31 @@
     { id: 'space', label: 'Spatie', value: ' ' },
   ];
 
+  // Zet invoer als \x1D, \t, \n, \r, \s (spatie) en \\ om in de echte tekens.
+  function unescapeSep(str) {
+    return String(str || '').replace(/\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[tnrs\\])/g, (m, c) => {
+      if (c[0] === 'x' || c[0] === 'u') return String.fromCharCode(parseInt(c.slice(1), 16));
+      return { t: '\t', n: '\n', r: '\r', s: ' ', '\\': '\\' }[c];
+    });
+  }
+
+  // Meerdere eigen scheidingstekens uit één tekstvak. Zonder spaties telt elk teken apart
+  // ("|;#" = drie tekens). Met spaties is elk stuk één scheiding ("|| ;; ##").
+  function parseSepList(str) {
+    const raw = String(str || '').trim();
+    if (!raw) return [];
+    const parts = raw.includes(' ') ? raw.split(/\s+/).map(unescapeSep) : splitChars(raw);
+    return Array.from(new Set(parts.filter(Boolean)));
+  }
+
+  function splitChars(raw) {
+    const out = [];
+    const re = /\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|[tnrs\\])|[\s\S]/gu;
+    let m;
+    while ((m = re.exec(raw))) out.push(m[1] ? unescapeSep(m[0]) : m[0]);
+    return out;
+  }
+
   function count(str, sep) {
     if (!sep) return 0;
     return str.split(sep).length - 1;
@@ -351,6 +376,6 @@
   window.Decoder = {
     tokens, hex, SEPARATORS, detectSeparator, split, parseGs1, matchesTemplate, findTemplate,
     buildFromTemplate, templateToCode, templateFromCode, isTemplateCode,
-    splitMulti, splitTemplate, sepAt, hasPerFieldSeparators,
+    splitMulti, splitTemplate, sepAt, hasPerFieldSeparators, unescapeSep, parseSepList,
   };
 })();
