@@ -1,6 +1,6 @@
 # QRkluis
 
-**Versie 1.3.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
+**Versie 1.3.1** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
 
 Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te **bewerken** en zelf te **maken**. Werkt offline dankzij een service worker. Er gaat niets naar een server: alles staat in IndexedDB in je eigen browser.
 
@@ -31,10 +31,11 @@ De app draait op GitHub Pages: <https://jaccohe.github.io/QRkluis/>. Pages publi
 
 ## Versies en updates
 
-Het versienummer staat op één plek: `js/version.js`. De app toont het onderaan het tabblad Kluis, en de service worker gebruikt het als cachenaam (`qrkluis-<versie>`). Verhoog het bij elke release, zodat geïnstalleerde apps de nieuwe versie ophalen. Voeg nieuwe bestanden ook toe aan de lijst `ASSETS` in `sw.js`.
+Het versienummer staat op twee plekken die gelijk moeten blijven: `js/version.js` (getoond onderaan het tabblad Kluis) en `VERSION` in `sw.js`. Verhoog beide bij elke release. Doordat `sw.js` dan verandert, ziet de browser de update, haalt hij alle bestanden vers op in een nieuwe cache (`qrkluis-<versie>`) en herlaadt de app zichzelf één keer. Voeg nieuwe bestanden ook toe aan de lijst `ASSETS` in `sw.js`.
 
 | Versie | Wijzigingen |
 | --- | --- |
+| 1.3.1 | Fix: updates kwamen soms half binnen (mix van oude en nieuwe bestanden), waardoor o.a. opslaan in de kluis niet meer werkte. De app laadt nu altijd één complete versie en herlaadt zichzelf na een update |
 | 1.3.0 | Tik op een QR in de kluis opent eerst een bekijkvenster (grote QR, openen, kopiëren, favoriet); bewerken via de knop Bewerken |
 | 1.2.0 | Scangeschiedenis: elke scan wordt automatisch bewaard (laatste 500), met zoeken, opslaan in kluis en wissen |
 | 1.1.0 | Camera start direct bij openen, favorieten op het scanscherm, versienummer in de app |
