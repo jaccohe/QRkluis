@@ -1,8 +1,8 @@
 # QRkluis
 
-**Versie 1.10.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
+**Versie 1.11.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
 
-Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te **bewerken** en zelf te **maken**. Werkt offline dankzij een service worker. Er gaat niets naar een server: alles staat in IndexedDB in je eigen browser.
+Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te **bewerken** en zelf te **maken**. Werkt offline dankzij een service worker. Er gaat niets naar een server: alles staat in IndexedDB in je eigen browser. Alleen als je je telefoon aan je computer koppelt, gaan scans (versleuteld, rechtstreeks) naar je eigen computer.
 
 ## Functies
 
@@ -16,6 +16,7 @@ Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te *
 - **Bewerken**: via de knop Bewerken pas naam, inhoud en notitie aan; de QR-code wordt live opnieuw getekend. Openen, kopiëren, downloaden als PNG of verwijderen.
 - **Maken**: QR-code of Data Matrix, met tekst, link, wifi, e-mail, telefoon en sms, met keuze voor foutcorrectie. Downloaden als PNG, delen (waar de browser dat kan) of opslaan in de kluis. Gemaakt met [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator).
 - **Sjablonen**: onder Maken bij *Mijn sjablonen* maak, bewerk en verwijder je sjablonen, ook zonder eerst een code te scannen: naam, scheidingsteken, optioneel sleutel/waarde-teken en voorvoegsel, en de velden (met optioneel een vaste waarde en een eigen scheidingsteken naar het volgende veld, bijv. `PKG|123;2026-12-17#Amsterdam`). Kies een sjabloon bij *Soort* om er een nieuwe code mee te maken. Met *Delen als QR* deel je een sjabloon; scan die QR op een ander apparaat en tik *Sjabloon importeren*. De QR bevat de tekst `QRKLUIS:SJABLOON:1:` gevolgd door JSON.
+- **Scans naar je computer sturen**: koppel je telefoon aan QRkluis op je computer (knop rechtsboven). De computer toont een koppelcode met een willekeurige kamernaam en een lang wachtwoord; scan die met je telefoon. Daarna gaat elke scan direct naar de computer. Gebouwd met [Trystero](https://github.com/dmotz/trystero) (WebRTC, eerste contact via Nostr-relays, versleuteld met het wachtwoord). Alleen het eerst gekoppelde apparaat wordt geaccepteerd; beide tonen een controlecode. Trystero wordt pas geladen als je koppelt.
 - **Back-up**: exporteren en importeren als JSON-bestand.
 - **Installeerbaar** als app (manifest + iconen) en volledig **offline** te gebruiken.
 
@@ -39,6 +40,7 @@ Het versienummer staat op twee plekken die gelijk moeten blijven: `js/version.js
 
 | Versie | Wijzigingen |
 | --- | --- |
+| 1.11.0 | Scans van je telefoon direct naar QRkluis op je computer sturen: koppelen via een QR-code, versleuteld rechtstreeks tussen de apparaten (Trystero/WebRTC), controlecode, alleen het gekoppelde apparaat wordt geaccepteerd, uitleg in het helpmenu |
 | 1.10.0 | Helpmenu: knop ? rechtsboven met uitleg over alle onderdelen, met zoeken; ook een ? bij Ontleden, de sjablooneditor en Gegevens aanpassen |
 | 1.9.0 | Gegevens aanpassen: past een gescande of opgeslagen code op een sjabloon, dan pas je de waarden aan in een eenvoudig formulier met groepen, zonder sjablooninstellingen; opslaan over de bestaande code of als nieuwe. Opgeslagen sjablonen staan nu direct na het openen van de app bij Maken |
 | 1.8.0 | Eindteken in sjablonen en bij Ontleden: zie of het einde van de code is bereikt; bij een 2de of 3de scheidingsteken een gekleurde scheidslijn tussen groepen velden; scheidingstekens in kleur in de ruwe inhoud |
@@ -62,8 +64,9 @@ js/version.js         versienummer
 js/db.js              opslag in IndexedDB
 js/qr.js              soort herkennen, inhoud opbouwen, QR tekenen
 js/decoder.js         ontleden: scheidingstekens, GS1, sjablonen
+js/link.js            koppelen van telefoon en computer (Trystero)
 js/app.js             app-logica
 sw.js                 service worker (offline)
 manifest.webmanifest  PWA-manifest
-vendor/               jsQR (Apache-2.0), ZXing (Apache-2.0) en qrcode-generator (MIT)
+vendor/               jsQR (Apache-2.0), ZXing (Apache-2.0), qrcode-generator (MIT) en Trystero (MIT, gebundeld)
 ```

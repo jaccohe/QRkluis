@@ -21,6 +21,9 @@
     </div>
     <div class="topbar-right">
       <span id="offline-badge" class="badge" hidden>Offline</span>
+      <button type="button" id="btn-link" class="icon-btn link-btn" aria-label="Telefoon en computer koppelen" title="Telefoon en computer koppelen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="13" height="10" rx="1.5"/><path d="M6 18h5M8.5 14v4"/><rect x="16" y="8" width="6" height="12" rx="1.5"/><path d="M18.5 17.5h1"/></svg>
+      </button>
       <button type="button" id="btn-help" class="icon-btn help-btn" aria-label="Help">?</button>
     </div>
   </header>
@@ -44,11 +47,12 @@
         </label>
       </div>
       <p id="scan-error" class="error" hidden></p>
+      <button type="button" id="link-bar" class="link-bar" hidden><span class="dot" aria-hidden="true"></span><span id="link-bar-text"></span></button>
 
       <div id="scan-result" class="card" hidden>
         <div class="card-head">
           <span><span id="scan-result-type" class="chip"></span> <span id="scan-result-format" class="chip"></span></span>
-          <span class="muted small">Gescand</span>
+          <span id="scan-result-from" class="muted small">Gescand</span>
         </div>
         <pre id="scan-result-content" class="content"></pre>
         <button type="button" id="btn-scan-more" class="link-btn" hidden>Toon alles</button>
@@ -56,6 +60,8 @@
           <button id="btn-scan-save" class="btn primary">Opslaan in kluis</button>
           <a id="btn-scan-open" class="btn ghost" target="_blank" rel="noopener noreferrer" hidden>Openen</a>
           <button id="btn-scan-copy" class="btn ghost">Kopiëren</button>
+          <button id="btn-scan-pair" class="btn primary" hidden>Koppelen met computer</button>
+          <button id="btn-scan-send" class="btn ghost" hidden>Naar computer</button>
           <button id="btn-scan-import-tpl" class="btn primary" hidden>Sjabloon importeren</button>
           <button id="btn-scan-fill" class="btn primary" hidden>Gegevens aanpassen</button>
           <button id="btn-scan-decode" class="btn ghost">Ontleden</button>
@@ -345,6 +351,46 @@
     </div>
   </dialog>
 
+  <!-- KOPPELEN -->
+  <dialog id="link" class="sheet">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2>Telefoon en computer</h2>
+        <button type="button" class="icon-btn help-btn small-help" data-help="link" aria-label="Uitleg koppelen">?</button>
+        <button type="button" id="btn-link-close" class="icon-btn" aria-label="Sluiten">✕</button>
+      </div>
+      <div id="link-none">
+        <p>Scan met je telefoon en ontvang de code meteen in QRkluis op je computer. De scans gaan versleuteld rechtstreeks tussen je apparaten.</p>
+        <ol class="small-list">
+          <li>Open QRkluis op je computer en tik op <b>Deze computer ontvangt scans</b>.</li>
+          <li>Scan de koppelcode die verschijnt met QRkluis op je telefoon en tik op <b>Koppelen met computer</b>.</li>
+        </ol>
+        <div class="row wrap">
+          <button type="button" id="btn-link-computer" class="btn primary">Deze computer ontvangt scans</button>
+          <button type="button" id="btn-link-phone" class="btn ghost">Koppelcode scannen</button>
+        </div>
+        <p class="muted small">Beide apparaten hebben internet nodig. De rest van QRkluis blijft gewoon offline werken.</p>
+      </div>
+      <div id="link-pair" hidden>
+        <div id="link-qr" class="qr-box big"></div>
+        <p class="muted small">Scan deze code met QRkluis op je telefoon en tik op <strong>Koppelen met computer</strong>. Laat hem niet aan anderen zien: wie deze code als eerste scant, wordt gekoppeld.</p>
+      </div>
+      <div id="link-state" hidden>
+        <p id="link-role"></p>
+        <p id="link-status" class="link-status"></p>
+        <p id="link-check" class="muted small" hidden>Controlecode: <b id="link-check-code" class="mono"></b>. Deze moet op beide apparaten hetzelfde zijn.</p>
+        <label class="check" id="link-auto-wrap"><input id="link-auto" type="checkbox"> Elke scan direct naar de computer sturen</label>
+        <label class="check" id="link-copy-wrap"><input id="link-copy" type="checkbox"> Ontvangen scans direct kopiëren</label>
+        <div class="row wrap">
+          <button type="button" id="btn-link-retry" class="btn primary" hidden>Opnieuw proberen</button>
+          <button type="button" id="btn-link-toggle" class="btn ghost">Verbinding verbreken</button>
+          <button type="button" id="btn-link-new" class="btn ghost" hidden>Andere telefoon koppelen</button>
+          <button type="button" id="btn-link-forget" class="btn ghost danger">Ontkoppelen</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <!-- HELP -->
   <dialog id="help" class="sheet">
     <div class="sheet-body">
@@ -454,6 +500,19 @@
           </ul>
           <p>Typ je een scheidingsteken of het eindteken in een veld, dan krijg je een waarschuwing, want dan klopt de opbouw niet meer.</p>
         </details>
+        <details id="help-link" data-topic="link">
+          <summary>Scans naar je computer sturen</summary>
+          <p>Koppel je telefoon aan QRkluis op je computer. Wat je daarna met je telefoon scant, verschijnt direct op de computer, en staat daar ook in de geschiedenis.</p>
+          <ol>
+            <li>Tik op de computer bovenaan op het knopje met de telefoon en het scherm, en kies <b>Deze computer ontvangt scans</b>. Er verschijnt een koppelcode.</li>
+            <li>Scan die code met QRkluis op je telefoon en tik op <b>Koppelen met computer</b>.</li>
+            <li>Beide apparaten tonen een <b>controlecode</b> van zes cijfers. Die moet gelijk zijn.</li>
+          </ol>
+          <p>Op de telefoon gaat elke scan dan vanzelf naar de computer. Zet <b>Elke scan direct naar de computer sturen</b> uit als je liever zelf op <b>Naar computer</b> tikt. Op de computer kun je ontvangen scans direct laten kopiëren.</p>
+          <p>De koppeling blijft bewaard: open je de app later weer, dan verbindt hij vanzelf. Met <b>Verbinding verbreken</b> stop je tijdelijk, met <b>Ontkoppelen</b> vergeet het apparaat de koppeling.</p>
+          <p><b>Veiligheid</b>: de scans gaan versleuteld rechtstreeks tussen je apparaten (WebRTC). Voor het eerste contact gebruiken de apparaten openbare servers (Nostr-relays); die zien alleen dat twee apparaten elkaar zoeken en hun IP-adres, niet je scans. Dat verzoek is versleuteld met een lang wachtwoord uit de koppelcode. Alleen het eerste apparaat dat de koppelcode scant wordt geaccepteerd; elk ander apparaat wordt genegeerd. Laat de koppelcode dus niet aan anderen zien. Voor heel gevoelige codes kun je beter niet koppelen.</p>
+          <p>Lukt verbinden niet? Beide apparaten hebben internet nodig. Op sommige netwerken, zoals bedrijfsnetwerken, lukt een directe verbinding niet; probeer dan bijvoorbeeld mobiele data.</p>
+        </details>
         <details id="help-backup" data-topic="backup">
           <summary>Back-up en overzetten</summary>
           <p>Onderaan het tabblad <b>Kluis</b> staat <b>Back-up exporteren</b>: een bestand met al je codes en sjablonen. Met <b>Back-up importeren</b> lees je dat weer in, ook op een ander apparaat. Codes die er al staan worden niet verwijderd.</p>
@@ -462,7 +521,7 @@
           <summary>Offline, installeren en updates</summary>
           <p>QRkluis werkt ook zonder internet. Installeer hem als app via het menu van je browser: <b>Toevoegen aan beginscherm</b> of <b>App installeren</b>.</p>
           <p>Er is een nieuwe versie zodra je de app opent met internet: hij haalt die op en herlaadt zich één keer. Het versienummer staat onderaan het tabblad Kluis.</p>
-          <p><b>Privacy</b>: alle codes, scans en sjablonen staan alleen op dit apparaat. Er wordt niets verstuurd.</p>
+          <p><b>Privacy</b>: alle codes, scans en sjablonen staan alleen op dit apparaat. Er wordt niets verstuurd, behalve als je je telefoon aan je computer koppelt (zie Scans naar je computer sturen).</p>
         </details>
       </div>
       <p id="help-none" class="muted small" hidden>Niets gevonden.</p>
@@ -548,6 +607,7 @@
   <script src="js/db.js"></script>
   <script src="js/qr.js"></script>
   <script src="js/decoder.js"></script>
+  <script src="js/link.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
