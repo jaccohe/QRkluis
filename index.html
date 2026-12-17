@@ -29,7 +29,7 @@
         <video id="video" playsinline muted></video>
         <div class="scan-frame" aria-hidden="true"></div>
         <div id="scan-placeholder" class="scan-placeholder">
-          <p>Richt je camera op een QR-code.</p>
+          <p>Richt je camera op een QR-code of Data Matrix.</p>
           <button id="btn-start-camera" class="btn primary">Camera starten</button>
         </div>
       </div>
@@ -44,7 +44,7 @@
 
       <div id="scan-result" class="card" hidden>
         <div class="card-head">
-          <span id="scan-result-type" class="chip"></span>
+          <span><span id="scan-result-type" class="chip"></span> <span id="scan-result-format" class="chip"></span></span>
           <span class="muted small">Gescand</span>
         </div>
         <pre id="scan-result-content" class="content"></pre>
@@ -119,6 +119,13 @@
         </label>
         <div id="create-fields"></div>
         <label class="field">
+          <span>Codetype</span>
+          <select id="create-format" class="input">
+            <option value="qr" selected>QR-code</option>
+            <option value="datamatrix">Data Matrix</option>
+          </select>
+        </label>
+        <label class="field" id="create-ecl-field">
           <span>Foutcorrectie</span>
           <select id="create-ecl" class="input">
             <option value="L">Laag (7%)</option>
@@ -201,6 +208,13 @@
       <label class="field">
         <span>Notitie</span>
         <textarea id="detail-notes" class="input" rows="2" placeholder="Optioneel"></textarea>
+      </label>
+      <label class="field">
+        <span>Codetype</span>
+        <select id="detail-format" class="input">
+          <option value="qr">QR-code</option>
+          <option value="datamatrix">Data Matrix</option>
+        </select>
       </label>
       <label class="check">
         <input id="detail-fav" type="checkbox"> Favoriet

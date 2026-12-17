@@ -1,17 +1,17 @@
 # QRkluis
 
-**Versie 1.3.1** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
+**Versie 1.4.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
 
 Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te **bewerken** en zelf te **maken**. Werkt offline dankzij een service worker. Er gaat niets naar een server: alles staat in IndexedDB in je eigen browser.
 
 ## Functies
 
-- **Scannen** met de camera (achtercamera), of vanuit een afbeelding. Gebruikt de ingebouwde `BarcodeDetector` waar die bestaat en anders [jsQR](https://github.com/cozmo/jsQR).
+- **Scannen** met de camera (achtercamera), of vanuit een afbeelding. Leest QR-codes én Data Matrix. Gebruikt de ingebouwde `BarcodeDetector` waar die bestaat (zoals Chrome op Android), en anders [jsQR](https://github.com/cozmo/jsQR) voor QR en [ZXing](https://github.com/zxing-js/library) voor Data Matrix.
 - **Kluis**: alle opgeslagen codes met zoeken, filter (favorieten, gescand, gemaakt), naam, notitie en favoriet.
 - **Geschiedenis**: elke scan wordt automatisch bewaard (de laatste 500), ook als je hem niet in de kluis zet. Zoeken, openen, kopiëren, alsnog opslaan in de kluis of wissen.
 - **Bekijken**: tik op een code in de kluis of bij favorieten voor een groot bekijkvenster met openen, kopiëren, downloaden en favoriet maken.
 - **Bewerken**: via de knop Bewerken pas naam, inhoud en notitie aan; de QR-code wordt live opnieuw getekend. Openen, kopiëren, downloaden als PNG of verwijderen.
-- **Maken**: tekst, link, wifi, e-mail, telefoon en sms, met keuze voor foutcorrectie. Downloaden als PNG, delen (waar de browser dat kan) of opslaan in de kluis. Gemaakt met [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator).
+- **Maken**: QR-code of Data Matrix, met tekst, link, wifi, e-mail, telefoon en sms, met keuze voor foutcorrectie. Downloaden als PNG, delen (waar de browser dat kan) of opslaan in de kluis. Gemaakt met [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator).
 - **Back-up**: exporteren en importeren als JSON-bestand.
 - **Installeerbaar** als app (manifest + iconen) en volledig **offline** te gebruiken.
 
@@ -35,6 +35,7 @@ Het versienummer staat op twee plekken die gelijk moeten blijven: `js/version.js
 
 | Versie | Wijzigingen |
 | --- | --- |
+| 1.4.0 | Data Matrix scannen (camera en afbeelding) en tekenen: opgeslagen Data Matrix-scans worden als Data Matrix getoond, codetype kiezen bij maken en bewerken |
 | 1.3.1 | Fix: updates kwamen soms half binnen (mix van oude en nieuwe bestanden), waardoor o.a. opslaan in de kluis niet meer werkte. De app laadt nu altijd één complete versie en herlaadt zichzelf na een update |
 | 1.3.0 | Tik op een QR in de kluis opent eerst een bekijkvenster (grote QR, openen, kopiëren, favoriet); bewerken via de knop Bewerken |
 | 1.2.0 | Scangeschiedenis: elke scan wordt automatisch bewaard (laatste 500), met zoeken, opslaan in kluis en wissen |
@@ -52,5 +53,5 @@ js/qr.js              soort herkennen, inhoud opbouwen, QR tekenen
 js/app.js             app-logica
 sw.js                 service worker (offline)
 manifest.webmanifest  PWA-manifest
-vendor/               jsQR (Apache-2.0) en qrcode-generator (MIT)
+vendor/               jsQR (Apache-2.0), ZXing (Apache-2.0) en qrcode-generator (MIT)
 ```

@@ -102,8 +102,8 @@
       return tx('readonly', (s) => reqToPromise(s.getAll()), HISTORY)
         .then((items) => items.sort((a, b) => b.scannedAt - a.scannedAt));
     },
-    logScan(content, kind) {
-      const entry = { id: newId(), content, kind, scannedAt: Date.now() };
+    logScan(content, kind, format) {
+      const entry = { id: newId(), content, kind, format: format || 'qr', scannedAt: Date.now() };
       return tx('readwrite', (s) => reqToPromise(s.put(entry)).then(() => reqToPromise(s.getAll())).then((all) => {
         if (all.length <= HISTORY_MAX) return;
         all.sort((a, b) => a.scannedAt - b.scannedAt);

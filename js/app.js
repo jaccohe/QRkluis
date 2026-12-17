@@ -29,8 +29,8 @@
     return (s || 'qr-code').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'qr-code';
   }
 
-  function downloadPng(content, name, ecl) {
-    const canvas = QR.toCanvas(content, { size: 1024, ecl });
+  function downloadPng(content, name, ecl, format) {
+    const canvas = QR.toCanvas(content, { size: 1024, ecl, format });
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
     a.download = safeFileName(name) + '.png';
@@ -39,7 +39,8 @@
     a.remove();
   }
 
-  function renderQrInto(el, content, ecl) {
+  // Tekent een QR-code of Data Matrix. Laad Data Matrix eerst met QR.ready('datamatrix').
+  function renderQrInto(el, content, ecl, format) {
     el.textContent = '';
     if (!content) {
       const p = document.createElement('p');
@@ -49,12 +50,20 @@
       return false;
     }
     try {
-      el.innerHTML = QR.toSvg(content, ecl);
+      el.innerHTML = QR.toSvg(content, ecl, format);
+      if (format === 'datamatrix' && QR.drawnFormat(content, format) !== 'datamatrix') {
+        const p = document.createElement('p');
+        p.className = 'muted small';
+        p.textContent = QR.canDataMatrix(content)
+          ? 'Data Matrix kon niet worden geladen; getoond als QR-code.'
+          : 'Data Matrix kan deze tekens niet bevatten; getoond als QR-code.';
+        el.appendChild(p);
+      }
       return true;
     } catch (e) {
       const p = document.createElement('p');
       p.className = 'error';
-      p.textContent = 'Te veel tekst voor één QR-code.';
+      p.textContent = 'Te veel tekst voor één code.';
       el.appendChild(p);
       return false;
     }
@@ -94,15 +103,45 @@
   let stream = null;
   let scanning = false;
   let lastScan = '';
+  let lastFormat = 'qr';
   let detector = null;
+  let detectorHasDataMatrix = false;
 
+  // Ingebouwde scanner (o.a. Chrome op Android) voor QR en Data Matrix.
   if ('BarcodeDetector' in window) {
     try {
       BarcodeDetector.getSupportedFormats().then((formats) => {
-        if (formats.includes('qr_code')) detector = new BarcodeDetector({ formats: ['qr_code'] });
+        const wanted = ['qr_code', 'data_matrix'].filter((f) => formats.includes(f));
+        if (wanted.length) detector = new BarcodeDetector({ formats: wanted });
+        detectorHasDataMatrix = wanted.includes('data_matrix');
       }).catch(() => {});
     } catch (e) { /* geen ondersteuning */ }
   }
+
+  // Reserve voor Data Matrix: ZXing, pas geladen als het nodig is.
+  let dmReader = null;
+  function loadZxing() {
+    return QR.loadZxing().then(() => {
+      if (!dmReader) dmReader = new ZXing.DataMatrixReader();
+    });
+  }
+
+  function decodeDataMatrix(img) {
+    if (!dmReader) return null;
+    const { data, width, height } = img;
+    const lum = new Uint8ClampedArray(width * height);
+    for (let i = 0, j = 0; j < lum.length; i += 4, j++) {
+      lum[j] = (data[i] * 299 + data[i + 1] * 587 + data[i + 2] * 114) / 1000;
+    }
+    try {
+      const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(lum, width, height)));
+      return dmReader.decode(bitmap).getText();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  const FORMAT_NAMES = { qr: 'QR-code', datamatrix: 'Data Matrix' };
 
   function showScanError(msg) {
     const el = $('#scan-error');
@@ -146,13 +185,16 @@
     $('#btn-stop-camera').hidden = true;
   }
 
+  // Geeft { value, format } terug, of null als er niets gevonden is.
   async function decodeSource(source, w, h) {
     if (detector) {
       try {
         const codes = await detector.detect(source);
-        if (codes.length) return codes[0].rawValue;
-        return null;
-      } catch (e) { /* val terug op jsQR */ }
+        if (codes.length) {
+          return { value: codes[0].rawValue, format: codes[0].format === 'data_matrix' ? 'datamatrix' : 'qr' };
+        }
+        if (detectorHasDataMatrix) return null;
+      } catch (e) { /* val terug op jsQR en ZXing */ }
     }
     const max = 1000;
     const scale = Math.min(1, max / Math.max(w, h));
@@ -160,8 +202,13 @@
     scanCanvas.height = Math.round(h * scale);
     scanCtx.drawImage(source, 0, 0, scanCanvas.width, scanCanvas.height);
     const img = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
-    const res = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
-    return res ? res.data : null;
+    if (!detector) {
+      const res = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+      if (res) return { value: res.data, format: 'qr' };
+    }
+    try { await loadZxing(); } catch (e) { return null; }
+    const dm = decodeDataMatrix(img);
+    return dm ? { value: dm, format: 'datamatrix' } : null;
   }
 
   let busy = false;
@@ -172,9 +219,9 @@
       lastTick = ts;
       busy = true;
       try {
-        const value = await decodeSource(video, video.videoWidth, video.videoHeight);
-        if (value && scanning) {
-          onScanned(value);
+        const found = await decodeSource(video, video.videoWidth, video.videoHeight);
+        if (found && scanning) {
+          onScanned(found.value, found.format);
           busy = false;
           return;
         }
@@ -184,13 +231,15 @@
     requestAnimationFrame(scanLoop);
   }
 
-  function onScanned(value) {
+  function onScanned(value, format) {
     stopCamera();
     if (navigator.vibrate) navigator.vibrate(60);
     lastScan = value;
+    lastFormat = format || 'qr';
     const kind = QR.detectKind(value);
-    DB.logScan(value, kind).catch(() => {});
+    DB.logScan(value, kind, lastFormat).catch(() => {});
     $('#scan-result-type').textContent = QR.KIND_LABELS[kind];
+    $('#scan-result-format').textContent = FORMAT_NAMES[lastFormat];
     $('#scan-result-content').textContent = value;
     const href = QR.openableHref(value);
     const open = $('#btn-scan-open');
@@ -206,7 +255,7 @@
   $('#btn-scan-copy').addEventListener('click', () => copy(lastScan));
   $('#btn-scan-save').addEventListener('click', async () => {
     if (!lastScan) return;
-    const item = await DB.add({ content: lastScan, kind: QR.detectKind(lastScan), source: 'scanned' });
+    const item = await DB.add({ content: lastScan, kind: QR.detectKind(lastScan), source: 'scanned', format: lastFormat });
     toast('Opgeslagen in je kluis');
     $('#scan-result').hidden = true;
     showTab('vault');
@@ -220,9 +269,9 @@
     showScanError('');
     try {
       const bitmap = await createImageBitmap(file);
-      const value = await decodeSource(bitmap, bitmap.width, bitmap.height);
-      if (value) onScanned(value);
-      else showScanError('Geen QR-code gevonden in deze afbeelding.');
+      const found = await decodeSource(bitmap, bitmap.width, bitmap.height);
+      if (found) onScanned(found.value, found.format);
+      else showScanError('Geen QR-code of Data Matrix gevonden in deze afbeelding.');
     } catch (err) {
       showScanError('Deze afbeelding kon niet worden gelezen.');
     }
@@ -244,6 +293,7 @@
 
   async function renderFavorites() {
     const favs = (await DB.all()).filter((i) => i.favorite);
+    if (favs.some((i) => i.format === 'datamatrix')) await QR.ready('datamatrix');
     const list = $('#fav-list');
     list.textContent = '';
     $('#fav-section').hidden = favs.length === 0;
@@ -254,7 +304,7 @@
       btn.addEventListener('click', () => openView(item.id));
       const thumb = document.createElement('div');
       thumb.className = 'thumb';
-      try { thumb.innerHTML = QR.toSvg(item.content, 'L'); } catch (e) { thumb.textContent = '?'; }
+      try { thumb.innerHTML = QR.toSvg(item.content, 'L', item.format); } catch (e) { thumb.textContent = '?'; }
       const name = document.createElement('div');
       name.className = 'fav-name';
       name.textContent = item.title || QR.summary(item.content) || 'Zonder naam';
@@ -276,6 +326,7 @@
     if (q) {
       items = items.filter((i) => [i.title, i.content, i.notes].some((s) => (s || '').toLowerCase().includes(q)));
     }
+    if (items.some((i) => i.format === 'datamatrix')) await QR.ready('datamatrix');
     list.textContent = '';
     const total = (await DB.all()).length;
     $('#vault-empty').hidden = total > 0;
@@ -294,7 +345,7 @@
 
       const thumb = document.createElement('div');
       thumb.className = 'thumb';
-      try { thumb.innerHTML = QR.toSvg(item.content, 'L'); } catch (e) { thumb.textContent = '?'; }
+      try { thumb.innerHTML = QR.toSvg(item.content, 'L', item.format); } catch (e) { thumb.textContent = '?'; }
 
       const body = document.createElement('div');
       body.className = 'item-body';
@@ -356,6 +407,12 @@
       chip.textContent = QR.KIND_LABELS[h.kind] || 'Tekst';
       const time = document.createElement('span');
       time.className = 'muted small';
+      if (h.format === 'datamatrix') {
+        const fmt = document.createElement('span');
+        fmt.className = 'chip';
+        fmt.textContent = 'Data Matrix';
+        head.append(fmt);
+      }
       time.textContent = dateFmt.format(h.scannedAt) + (saved.has(h.content) ? ' · in kluis' : '');
       head.append(chip, time);
       const content = document.createElement('p');
@@ -365,7 +422,7 @@
       actions.className = 'hist-actions';
       if (!saved.has(h.content)) {
         actions.appendChild(smallBtn('Opslaan in kluis', async () => {
-          const item = await DB.add({ content: h.content, kind: h.kind, source: 'scanned', createdAt: h.scannedAt });
+          const item = await DB.add({ content: h.content, kind: h.kind, source: 'scanned', format: h.format || 'qr', createdAt: h.scannedAt });
           toast('Opgeslagen in je kluis');
           await renderHistory();
           openDetail(item.id);
@@ -407,7 +464,7 @@
 
   function refreshDetailQr() {
     const content = $('#detail-content').value;
-    renderQrInto($('#detail-qr'), content, 'M');
+    renderQrInto($('#detail-qr'), content, 'M', $('#detail-format').value);
     const href = QR.openableHref(content);
     const open = $('#btn-detail-open');
     open.hidden = !href;
@@ -423,6 +480,8 @@
     $('#detail-content').value = item.content;
     $('#detail-notes').value = item.notes || '';
     $('#detail-fav').checked = !!item.favorite;
+    $('#detail-format').value = item.format === 'datamatrix' ? 'datamatrix' : 'qr';
+    await QR.ready(item.format);
     $('#detail-meta').textContent = metaText(item);
     refreshDetailQr();
     stopCamera();
@@ -438,8 +497,9 @@
     const item = await DB.get(id);
     if (!item) return;
     viewItem = item;
+    await QR.ready(item.format);
     $('#view-title').textContent = item.title || QR.summary(item.content) || 'QR-code';
-    renderQrInto($('#view-qr'), item.content, 'M');
+    renderQrInto($('#view-qr'), item.content, 'M', item.format);
     $('#view-kind').textContent = QR.KIND_LABELS[item.kind] || 'Tekst';
     $('#view-content').textContent = item.content;
     $('#view-notes').textContent = item.notes || '';
@@ -471,7 +531,7 @@
   viewDialog.addEventListener('close', afterDialogClose);
   $('#btn-view-copy').addEventListener('click', () => viewItem && copy(viewItem.content));
   $('#btn-view-download').addEventListener('click', () => {
-    if (viewItem) downloadPng(viewItem.content, viewItem.title || QR.summary(viewItem.content));
+    if (viewItem) downloadPng(viewItem.content, viewItem.title || QR.summary(viewItem.content), 'M', viewItem.format);
   });
   $('#btn-view-fav').addEventListener('click', async () => {
     if (!viewItem) return;
@@ -497,6 +557,10 @@
   }
 
   $('#detail-content').addEventListener('input', refreshDetailQr);
+  $('#detail-format').addEventListener('change', async () => {
+    await QR.ready($('#detail-format').value);
+    refreshDetailQr();
+  });
   $('#btn-detail-close').addEventListener('click', () => {
     dialog.close();
     if (returnToView) openView(detailId);
@@ -513,6 +577,7 @@
       content,
       notes: $('#detail-notes').value,
       favorite: $('#detail-fav').checked,
+      format: $('#detail-format').value,
       kind: QR.detectKind(content),
     });
     dialog.close();
@@ -525,7 +590,7 @@
   $('#btn-detail-copy').addEventListener('click', () => copy($('#detail-content').value));
   $('#btn-detail-download').addEventListener('click', () => {
     const content = $('#detail-content').value;
-    if (content) downloadPng(content, $('#detail-title').value || QR.summary(content));
+    if (content) downloadPng(content, $('#detail-title').value || QR.summary(content), 'M', $('#detail-format').value);
   });
   $('#btn-detail-delete').addEventListener('click', async () => {
     if (!confirm('Deze QR-code verwijderen uit je kluis?')) return;
@@ -603,7 +668,9 @@
   function updateCreatePreview() {
     const kind = $('#create-kind').value;
     createPayload = QR.buildPayload(kind, readCreateForm());
-    const ok = renderQrInto($('#create-preview'), createPayload, $('#create-ecl').value);
+    const format = $('#create-format').value;
+    $('#create-ecl-field').hidden = format === 'datamatrix';
+    const ok = renderQrInto($('#create-preview'), createPayload, $('#create-ecl').value, format);
     $('#btn-create-save').disabled = !ok;
     $('#btn-create-download').disabled = !ok;
     $('#btn-create-share').disabled = !ok;
@@ -611,8 +678,12 @@
 
   $('#create-kind').addEventListener('change', renderCreateFields);
   $('#create-ecl').addEventListener('change', updateCreatePreview);
+  $('#create-format').addEventListener('change', async () => {
+    await QR.ready($('#create-format').value);
+    updateCreatePreview();
+  });
   $('#create-form').addEventListener('input', (e) => {
-    if (e.target.id !== 'create-kind' && e.target.id !== 'create-ecl') updateCreatePreview();
+    if (!['create-kind', 'create-ecl', 'create-format'].includes(e.target.id)) updateCreatePreview();
   });
   $('#create-form').addEventListener('submit', (e) => e.preventDefault());
 
@@ -629,6 +700,7 @@
       content: createPayload,
       kind: QR.detectKind(createPayload),
       source: 'created',
+      format: $('#create-format').value,
       title: createTitle(),
     });
     toast('Opgeslagen in je kluis');
@@ -637,14 +709,14 @@
   });
 
   $('#btn-create-download').addEventListener('click', () => {
-    if (createPayload) downloadPng(createPayload, createTitle() || QR.summary(createPayload), $('#create-ecl').value);
+    if (createPayload) downloadPng(createPayload, createTitle() || QR.summary(createPayload), $('#create-ecl').value, $('#create-format').value);
   });
 
   if (navigator.canShare) {
     $('#btn-create-share').hidden = false;
     $('#btn-create-share').addEventListener('click', () => {
       if (!createPayload) return;
-      QR.toCanvas(createPayload, { size: 1024, ecl: $('#create-ecl').value }).toBlob(async (blob) => {
+      QR.toCanvas(createPayload, { size: 1024, ecl: $('#create-ecl').value, format: $('#create-format').value }).toBlob(async (blob) => {
         const file = new File([blob], 'qr-code.png', { type: 'image/png' });
         try {
           if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'QR-code' });
