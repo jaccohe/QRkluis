@@ -205,6 +205,11 @@
         <span>Herkennen als de inhoud begint met (optioneel)</span>
         <input id="tpl-prefix" class="input mono" maxlength="40" placeholder="bijv. PKG|">
       </label>
+      <label class="field" id="tpl-end-wrap">
+        <span>Eindteken (optioneel)</span>
+        <input id="tpl-end" class="input mono" maxlength="20" placeholder="bijv. # of \x04">
+        <small class="muted">Komt na het laatste veld. Zo zie je bij het ontleden of het einde van de code is bereikt. Onzichtbare tekens typ je als <code>\x04</code> (EOT) of <code>\r</code>.</small>
+      </label>
       <div class="field">
         <span>Velden</span>
         <p class="muted small">Elk veld kan een eigen scheidingsteken hebben naar het volgende veld. "Standaard" gebruikt het teken hierboven.</p>
@@ -273,8 +278,13 @@
           <span>Sleutel/waarde-teken</span>
           <input id="dec-kv" class="input mono" maxlength="5" placeholder="bijv. = of :">
         </label>
+        <label class="field" id="dec-end-wrap">
+          <span>Eindteken (optioneel)</span>
+          <input id="dec-end" class="input mono" maxlength="20" placeholder="bijv. # of \x04">
+        </label>
       </div>
       <p id="dec-info" class="muted small"></p>
+      <p id="dec-end-info" class="end-info" hidden></p>
       <div id="dec-tools" class="dec-tools" hidden>
         <input id="dec-filter" type="search" class="input" placeholder="Zoek in velden…" aria-label="Zoek in velden">
         <div class="row wrap">

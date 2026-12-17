@@ -416,3 +416,28 @@ mark.hl { background: #fde68a; color: inherit; border-radius: 2px; }
 .dec-fields.compact .dec-field { grid-template-columns: 24px minmax(72px, 30%) 1fr auto; }
 .tpl-field-sep .tpl-fsep-custom { min-height: 32px; padding: 2px 8px; font-size: 0.85rem; flex: 1; }
 .muted code { font-size: 0.85em; background: var(--bg); padding: 0 3px; border-radius: 3px; }
+
+/* Scheidingstekens in kleur, groepen en eindteken */
+:root { --sc0: #2563eb; --sc1: #db2777; --sc2: #16a34a; --sc3: #9333ea; --end-ok: #16a34a; --end-miss: #dc2626; }
+.sepmark {
+  display: inline-block; border-radius: 4px; padding: 0 3px; margin: 0 1px; font-weight: 700;
+  color: #fff; background: var(--c, var(--sc0)); line-height: 1.35;
+}
+.sepmark .ctrl { background: transparent; color: inherit; padding: 0; margin: 0; }
+.sc-0 { --c: var(--sc0); } .sc-1 { --c: var(--sc1); } .sc-2 { --c: var(--sc2); } .sc-3 { --c: var(--sc3); }
+.sepmark.endmark { --c: var(--end-ok); outline: 2px solid var(--end-ok); outline-offset: 1px; }
+.dec-after .sepmark { font-size: 0.75rem; font-weight: 600; }
+.dec-field.grp-alt { background: rgba(37, 99, 235, 0.07); }
+.dec-fields.compact .dec-field.grp-alt { background: rgba(37, 99, 235, 0.09); }
+.dec-divider {
+  display: flex; align-items: center; gap: 8px; color: var(--c); font-size: 0.75rem; font-weight: 700; margin: 2px 0;
+}
+.dec-divider::before, .dec-divider::after { content: ""; flex: 1; height: 3px; border-radius: 2px; background: var(--c); }
+.dec-divider[hidden] { display: none; }
+.dec-fields.compact .dec-divider { margin: 0; padding: 2px 10px; background: var(--surface); }
+.end-info { margin: 0; padding: 8px 10px; border-radius: 10px; font-size: 0.85rem; font-weight: 600; }
+.end-info.ok { background: rgba(22, 163, 74, 0.12); color: var(--end-ok); }
+.end-info.missing { background: rgba(220, 38, 38, 0.12); color: var(--end-miss); }
+.dec-endrow { display: flex; align-items: center; gap: 6px; justify-content: center; font-size: 0.8rem; font-weight: 700; padding: 6px; border-radius: 8px; }
+.dec-endrow.ok { color: var(--end-ok); border: 2px dashed var(--end-ok); }
+.dec-endrow.missing { color: var(--end-miss); border: 2px dashed var(--end-miss); }

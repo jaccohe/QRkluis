@@ -158,9 +158,18 @@
   }
 
   // Leest de inhoud veld voor veld volgens het sjabloon. Geeft null als het niet past.
-  function splitTemplate(str, t) {
+  // Haalt het eindteken van het einde af. Geeft null als het er niet staat.
+  function stripTerminator(str, end) {
+    if (!end) return str;
+    const text = str.replace(/[\r\n]+$/, (m) => (end.endsWith(m) ? m : ''));
+    return text.endsWith(end) ? text.slice(0, -end.length) : null;
+  }
+
+  function splitTemplate(input, t) {
     const n = (t.fieldNames || []).length;
     if (!n) return null;
+    const str = stripTerminator(input, t.terminator);
+    if (str === null) return null;
     const fields = [];
     let pos = 0;
     for (let i = 0; i < n - 1; i++) {
@@ -174,7 +183,7 @@
     const last = str.slice(pos);
     const used = new Set([t.separator, ...(t.separators || [])].filter(Boolean));
     for (const s of used) if (last.includes(s)) return null;
-    fields.push({ ...kvSplit(last, t.kv), index: n - 1, after: '' });
+    fields.push({ ...kvSplit(last, t.kv), index: n - 1, after: '', end: t.terminator || '' });
     return fields;
   }
 
@@ -320,7 +329,8 @@
     if (t.mode === 'gs1') return !!parseGs1(content);
     if (t.prefix && !content.startsWith(t.prefix)) return false;
     if ((t.fieldNames || []).length < 2) return false;
-    return !!splitTemplate(content, t);
+    // Een ontbrekend eindteken mag: Ontleden meldt dan dat de code niet compleet is.
+    return !!(splitTemplate(content, t) || (t.terminator && splitTemplate(content, { ...t, terminator: '' })));
   }
 
   function findTemplate(templates, content) {
@@ -334,7 +344,7 @@
   function buildFromTemplate(t, values) {
     if (!values.some((v) => v !== '')) return '';
     const names = t.fieldNames || [];
-    return values.map((v, i) => (t.kv ? (names[i] || 'veld' + (i + 1)) + t.kv : '') + v + (i < values.length - 1 ? sepAt(t, i) : '')).join('');
+    return values.map((v, i) => (t.kv ? (names[i] || 'veld' + (i + 1)) + t.kv : '') + v + (i < values.length - 1 ? sepAt(t, i) : '')).join('') + (t.terminator || '');
   }
 
   // ---------- Sjablonen delen via een QR-code ----------
@@ -345,6 +355,7 @@
     const o = { n: t.name, m: t.mode === 'gs1' ? 'gs1' : 'split', s: t.separator || '', k: t.kv || '', p: t.prefix || '', f: t.fieldNames || [] };
     if ((t.fieldDefaults || []).some((d) => d)) o.d = t.fieldDefaults;
     if (hasPerFieldSeparators(t)) o.ss = t.separators;
+    if (t.terminator) o.e = t.terminator;
     return TPL_PREFIX + JSON.stringify(o);
   }
 
@@ -367,6 +378,7 @@
         fieldNames: list(o.f),
         fieldDefaults: list(o.d),
         separators: list(o.ss),
+        terminator: String(o.e || ''),
       };
     } catch (e) {
       return null;
@@ -376,6 +388,6 @@
   window.Decoder = {
     tokens, hex, SEPARATORS, detectSeparator, split, parseGs1, matchesTemplate, findTemplate,
     buildFromTemplate, templateToCode, templateFromCode, isTemplateCode,
-    splitMulti, splitTemplate, sepAt, hasPerFieldSeparators, unescapeSep, parseSepList,
+    splitMulti, splitTemplate, sepAt, hasPerFieldSeparators, unescapeSep, parseSepList, stripTerminator,
   };
 })();
