@@ -7,6 +7,29 @@
 
   // ---------- Algemeen ----------
 
+  // Lange inhoud ingeklapt tonen, met een knop om alles te zien. Stuurtekens worden zichtbaar.
+  function showContent(pre, btn, text) {
+    pre.textContent = '';
+    for (const t of Decoder.tokens(text)) {
+      if (t.ctrl) {
+        const span = document.createElement('span');
+        span.className = 'ctrl';
+        span.textContent = t.ctrl;
+        pre.appendChild(span);
+      } else {
+        pre.appendChild(document.createTextNode(t.text));
+      }
+    }
+    const long = text.length > 240 || text.split('\n').length > 6;
+    pre.classList.toggle('clamped', long);
+    btn.hidden = !long;
+    btn.textContent = 'Toon alles (' + Array.from(text).length + ' tekens)';
+    btn.onclick = () => {
+      const clamped = pre.classList.toggle('clamped');
+      btn.textContent = clamped ? 'Toon alles (' + Array.from(text).length + ' tekens)' : 'Minder tonen';
+    };
+  }
+
   let toastTimer;
   function toast(msg) {
     const el = $('#toast');
@@ -241,7 +264,7 @@
     $('#scan-result-type').textContent = QR.KIND_LABELS[kind];
     $('#scan-result-format').textContent = FORMAT_NAMES[lastFormat];
     $('#btn-scan-import-tpl').hidden = !Decoder.isTemplateCode(value);
-    $('#scan-result-content').textContent = value;
+    showContent($('#scan-result-content'), $('#btn-scan-more'), value);
     const href = QR.openableHref(value);
     const open = $('#btn-scan-open');
     open.hidden = !href;
@@ -494,13 +517,49 @@
       sel.add(new Option(s.label + (n ? ' · ' + n + '×' : ''), s.id));
     }
     sel.add(new Option('Eigen teken…', 'custom'));
+    sel.add(new Option('Meerdere tekens tegelijk…', 'multi'));
+    renderMultiChips();
+  }
+
+  // Keuzeknoppen voor splitsen op meerdere tekens; tekens die voorkomen staan voorop.
+  function renderMultiChips(selected) {
+    const wrap = $('#dec-multi');
+    const keep = selected || multiSelection();
+    wrap.textContent = '';
+    const withCount = Decoder.SEPARATORS.map((s) => ({ s, n: dec.content.split(s.value).length - 1 }))
+      .sort((a, b) => (b.n > 0) - (a.n > 0));
+    for (const { s, n } of withCount) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip-toggle';
+      b.dataset.sep = s.id;
+      b.textContent = s.label.split(' (')[0] + (n ? ' · ' + n + '×' : '');
+      b.title = s.label;
+      b.setAttribute('aria-pressed', keep.includes(s.id));
+      b.addEventListener('click', () => {
+        b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+        renderDecoder();
+      });
+      wrap.appendChild(b);
+    }
+  }
+
+  function multiSelection() {
+    return Array.from(document.querySelectorAll('#dec-multi .chip-toggle[aria-pressed="true"]'), (b) => b.dataset.sep);
+  }
+
+  function multiSeparators() {
+    const seps = multiSelection().map((id) => Decoder.SEPARATORS.find((s) => s.id === id).value);
+    const extra = $('#dec-multi-custom').value;
+    if (extra) seps.push(extra);
+    return seps;
   }
 
   function currentSeparator() {
     const v = $('#dec-sep').value;
     if (v === 'auto') { const d = Decoder.detectSeparator(dec.content); return d ? d.value : ''; }
     if (v === 'custom') return $('#dec-custom').value;
-    if (v === 'none' || v === 'gs1') return '';
+    if (v === 'none' || v === 'gs1' || v === 'multi' || v === 'template') return '';
     const s = Decoder.SEPARATORS.find((x) => x.id === v);
     return s ? s.value : '';
   }
@@ -513,16 +572,30 @@
     const raw = $('#dec-raw');
     if ($('#dec-hex').checked) raw.textContent = Decoder.hex(dec.content);
     else renderTokens(raw, dec.content);
+    $('#dec-raw-len').textContent = '(' + Array.from(dec.content).length + ' tekens)';
 
     const mode = $('#dec-sep').value;
     $('#dec-custom-wrap').hidden = mode !== 'custom';
-    $('#dec-kv-wrap').hidden = mode === 'gs1';
+    $('#dec-multi-wrap').hidden = mode !== 'multi';
+    $('#dec-kv-wrap').hidden = mode === 'gs1' || mode === 'template';
     const keepNames = names || currentNames();
 
     let fields;
     if (mode === 'gs1') {
       fields = Decoder.parseGs1(dec.content) || [];
       $('#dec-info').textContent = fields.length + ' GS1-velden herkend.';
+    } else if (mode === 'template' && dec.template) {
+      fields = Decoder.splitTemplate(dec.content, dec.template);
+      $('#dec-info').textContent = fields
+        ? fields.length + ' velden, met een eigen scheidingsteken per veld (sjabloon).'
+        : 'Deze inhoud past niet op het sjabloon "' + dec.template.name + '".';
+      fields = fields || [];
+    } else if (mode === 'multi') {
+      const seps = multiSeparators();
+      fields = Decoder.splitMulti(dec.content, seps, $('#dec-kv').value);
+      $('#dec-info').textContent = seps.length
+        ? fields.length + ' velden, gesplitst op ' + seps.length + ' tekens.'
+        : 'Kies hieronder één of meer tekens.';
     } else {
       const sep = currentSeparator();
       fields = Decoder.split(dec.content, sep, $('#dec-kv').value);
@@ -553,7 +626,14 @@
       const value = document.createElement('div');
       value.className = 'dec-value' + (f.value ? '' : ' empty');
       if (f.value) renderTokens(value, f.value); else value.textContent = '(leeg)';
+      value.addEventListener('click', () => li.classList.toggle('open'));
       li.append(num, name, copyBtn, value);
+      if (f.after && (mode === 'multi' || mode === 'template')) {
+        const after = document.createElement('div');
+        after.className = 'dec-after';
+        after.textContent = 'gevolgd door ' + describeSep(f.after);
+        li.appendChild(after);
+      }
       if (f.note) {
         const note = document.createElement('div');
         note.className = 'dec-note';
@@ -562,6 +642,29 @@
       }
       list.appendChild(li);
     });
+    $('#dec-tools').hidden = fields.length <= 5;
+    list.classList.toggle('compact', $('#dec-compact').checked);
+    applyDecFilter();
+  }
+
+  // Zoeken en lege velden verbergen, zonder de lijst opnieuw op te bouwen.
+  function applyDecFilter() {
+    const q = $('#dec-filter').value.trim().toLowerCase();
+    const hideEmpty = $('#dec-hide-empty').checked;
+    const rows = document.querySelectorAll('#dec-fields .dec-field');
+    let shown = 0;
+    rows.forEach((li, i) => {
+      const f = (dec.fields || [])[i] || { value: '' };
+      const nameEl = li.querySelector('.dec-name');
+      const name = (nameEl.value || nameEl.placeholder || '').toLowerCase();
+      const hit = !q || name.includes(q) || f.value.toLowerCase().includes(q) || String(i + 1) === q;
+      const visible = hit && !(hideEmpty && !f.value);
+      li.hidden = !visible;
+      if (visible) shown++;
+    });
+    const info = $('#dec-filter-info');
+    info.hidden = shown === rows.length;
+    info.textContent = shown + ' van de ' + rows.length + ' velden zichtbaar.';
   }
 
   function describeSep(sep) {
@@ -589,6 +692,11 @@
       $('#dec-sep').value = 'gs1';
       $('#dec-kv').value = '';
       renderDecoder([]);
+    } else if (t && Decoder.hasPerFieldSeparators(t)) {
+      ensureTemplateOption();
+      $('#dec-sep').value = 'template';
+      $('#dec-kv').value = t.kv || '';
+      renderDecoder(t.fieldNames || []);
     } else if (t) {
       const known = Decoder.SEPARATORS.find((s) => s.value === t.separator);
       $('#dec-sep').value = known ? known.id : 'custom';
@@ -599,12 +707,20 @@
     fillTemplateSelect();
   }
 
+  function ensureTemplateOption() {
+    const sel = $('#dec-sep');
+    if (!Array.from(sel.options).some((o) => o.value === 'template')) {
+      sel.add(new Option('Volgens sjabloon (teken per veld)', 'template'), 1);
+    }
+  }
+
   async function openDecoder(content) {
     dec.content = content || '';
     dec.templates = await DB.templates();
     const gs1 = Decoder.parseGs1(dec.content);
     fillSeparatorSelect(!!gs1);
     $('#dec-custom').value = '';
+    $('#dec-multi-custom').value = '';
     $('#dec-kv').value = '';
     $('#dec-hex').checked = false;
     const t = Decoder.findTemplate(dec.templates, dec.content);
@@ -616,14 +732,27 @@
       renderDecoder([]);
       fillTemplateSelect();
     }
+    $('#dec-filter').value = '';
+    const pref = localStorage.getItem('qrkluis-dec-compact');
+    $('#dec-compact').checked = pref === null ? (dec.fields || []).length > 8 : pref === '1';
+    $('#dec-fields').classList.toggle('compact', $('#dec-compact').checked);
+    $('#dec-raw-box').open = dec.content.length <= 160;
+    applyDecFilter();
     stopCamera();
     if (!decDialog.open) decDialog.showModal();
   }
 
   $('#dec-sep').addEventListener('change', () => renderDecoder());
   $('#dec-custom').addEventListener('input', () => renderDecoder());
+  $('#dec-multi-custom').addEventListener('input', () => renderDecoder());
   $('#dec-kv').addEventListener('input', () => renderDecoder());
   $('#dec-hex').addEventListener('change', () => renderDecoder());
+  $('#dec-filter').addEventListener('input', applyDecFilter);
+  $('#dec-hide-empty').addEventListener('change', applyDecFilter);
+  $('#dec-compact').addEventListener('change', () => {
+    localStorage.setItem('qrkluis-dec-compact', $('#dec-compact').checked ? '1' : '0');
+    $('#dec-fields').classList.toggle('compact', $('#dec-compact').checked);
+  });
   $('#dec-template').addEventListener('change', () => {
     const t = dec.templates.find((x) => x.id === $('#dec-template').value) || null;
     if (t) applyTemplate(t); else { dec.template = null; fillTemplateSelect(); }
@@ -631,7 +760,16 @@
 
   $('#btn-dec-save').addEventListener('click', async () => {
     const mode = $('#dec-sep').value;
-    const sep = currentSeparator();
+    let sep = currentSeparator();
+    let separators = [];
+    if (mode === 'multi' || mode === 'template') {
+      const after = (dec.fields || []).slice(0, -1).map((f) => f.after);
+      if (!after.length) { toast('Er zijn geen velden om te splitsen'); return; }
+      const counts = {};
+      after.forEach((a) => { counts[a] = (counts[a] || 0) + 1; });
+      sep = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+      separators = after;
+    }
     if (mode !== 'gs1' && !sep) { toast('Kies eerst een scheidingsteken'); return; }
     const name = $('#dec-tname').value.trim() || (dec.template ? dec.template.name : 'Sjabloon ' + (dec.templates.length + 1));
     const saved = await DB.saveTemplate({
@@ -639,6 +777,7 @@
       name,
       mode: mode === 'gs1' ? 'gs1' : 'split',
       separator: mode === 'gs1' ? '' : sep,
+      separators: separators.some((s) => s !== sep) ? separators : [],
       kv: mode === 'gs1' ? '' : $('#dec-kv').value,
       prefix: $('#dec-prefix').value,
       fieldNames: mode === 'gs1' ? [] : currentNames(),
@@ -716,7 +855,7 @@
     $('#view-title').textContent = item.title || QR.summary(item.content) || 'QR-code';
     renderQrInto($('#view-qr'), item.content, 'M', item.format);
     $('#view-kind').textContent = QR.KIND_LABELS[item.kind] || 'Tekst';
-    $('#view-content').textContent = item.content;
+    showContent($('#view-content'), $('#btn-view-more'), item.content);
     $('#view-notes').textContent = item.notes || '';
     $('#view-notes').hidden = !item.notes;
     $('#view-meta').textContent = $('#detail-meta').textContent = metaText(item);
@@ -994,7 +1133,7 @@
       sub.className = 'muted small';
       sub.textContent = t.mode === 'gs1'
         ? 'GS1'
-        : (t.fieldNames || []).length + ' velden · ' + sepLabel(t.separator) + (t.kv ? ' · sleutel' + t.kv + 'waarde' : '');
+        : (t.fieldNames || []).length + ' velden · ' + (Decoder.hasPerFieldSeparators(t) ? 'teken per veld' : sepLabel(t.separator)) + (t.kv ? ' · sleutel' + t.kv + 'waarde' : '');
       const actions = document.createElement('div');
       actions.className = 'hist-actions';
       if (t.mode !== 'gs1') actions.appendChild(smallBtn('Code maken', () => useTemplate(t.id), 'primary'));
@@ -1056,7 +1195,12 @@
     return s ? s.value : '';
   }
 
-  function addTplField(name, def) {
+  function fillSepOptions(sel, withDefault) {
+    if (withDefault) sel.add(new Option('Standaard', ''));
+    for (const s of Decoder.SEPARATORS) sel.add(new Option(s.label, s.id));
+  }
+
+  function addTplField(name, def, sepAfter) {
     const li = document.createElement('li');
     li.className = 'tpl-field';
     const num = document.createElement('span');
@@ -1077,7 +1221,16 @@
     rm.textContent = '✕';
     rm.setAttribute('aria-label', 'Veld verwijderen');
     rm.addEventListener('click', () => { li.remove(); renumberTplFields(); updateTplExample(); });
-    li.append(num, n, d, rm);
+    const sepRow = document.createElement('label');
+    sepRow.className = 'tpl-field-sep';
+    const sepSel = document.createElement('select');
+    sepSel.className = 'input tpl-fsep';
+    fillSepOptions(sepSel, true);
+    const known = sepAfter && Decoder.SEPARATORS.find((s) => s.value === sepAfter);
+    sepSel.value = known ? known.id : '';
+    sepSel.addEventListener('change', updateTplExample);
+    sepRow.append('daarna:', sepSel);
+    li.append(num, n, d, rm, sepRow);
     $('#tpl-fields').appendChild(li);
     renumberTplFields();
     return n;
@@ -1097,6 +1250,11 @@
       prefix: $('#tpl-prefix').value,
       fieldNames: rows.map((r) => r.querySelector('.tpl-fname').value.trim()),
       fieldDefaults: rows.map((r) => r.querySelector('.tpl-fdef').value),
+      separators: rows.slice(0, -1).map((r) => {
+        const id = r.querySelector('.tpl-fsep').value;
+        const s = id && Decoder.SEPARATORS.find((x) => x.id === id);
+        return s ? s.value : '';
+      }),
     };
   }
 
@@ -1120,7 +1278,8 @@
     $('#tpl-prefix').value = t ? (t.prefix || '') : '';
     $('#tpl-fields').textContent = '';
     const names = t ? (t.fieldNames || []) : ['', ''];
-    names.forEach((n, i) => addTplField(n, t && t.fieldDefaults ? t.fieldDefaults[i] : ''));
+    names.forEach((n, i) => addTplField(n, t && t.fieldDefaults ? t.fieldDefaults[i] : '',
+      t && t.separators && t.separators[i] !== t.separator ? t.separators[i] : ''));
     const gs1 = t && t.mode === 'gs1';
     $('#tpl-form').querySelectorAll('.dec-options, #tpl-fields, #btn-tpl-addfield').forEach((el) => { el.hidden = gs1; });
     updateTplExample();
@@ -1248,6 +1407,7 @@
           prefix: String(t.prefix || ''),
           fieldNames: Array.isArray(t.fieldNames) ? t.fieldNames.map(String) : [],
           fieldDefaults: Array.isArray(t.fieldDefaults) ? t.fieldDefaults.map(String) : [],
+          separators: Array.isArray(t.separators) ? t.separators.map(String) : [],
           updatedAt: Number(t.updatedAt) || now,
         }));
         await DB.importTemplates(templates);

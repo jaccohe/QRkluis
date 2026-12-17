@@ -89,6 +89,70 @@
     });
   }
 
+  // Splitst op meerdere scheidingstekens tegelijk. Onthoudt per veld welk teken erna kwam.
+  function splitMulti(str, seps, kv) {
+    const list = seps.filter(Boolean).sort((a, b) => b.length - a.length);
+    const fields = [];
+    let buf = '';
+    let i = 0;
+    while (i < str.length) {
+      const hit = list.find((s) => str.startsWith(s, i));
+      if (hit) {
+        fields.push({ value: buf, after: hit });
+        buf = '';
+        i += hit.length;
+      } else {
+        buf += str[i];
+        i++;
+      }
+    }
+    fields.push({ value: buf, after: '' });
+    return fields.map((f, idx) => {
+      const out = kvSplit(f.value, kv);
+      out.index = idx;
+      out.after = f.after;
+      return out;
+    });
+  }
+
+  function kvSplit(value, kv) {
+    if (kv && value.includes(kv)) {
+      const at = value.indexOf(kv);
+      return { key: value.slice(0, at).trim(), value: value.slice(at + kv.length) };
+    }
+    return { key: '', value };
+  }
+
+  // Scheidingsteken na veld i van een sjabloon (per veld, anders het standaardteken).
+  function sepAt(t, i) {
+    return (t.separators && t.separators[i]) || t.separator || '';
+  }
+
+  function hasPerFieldSeparators(t) {
+    return !!(t.separators && t.separators.some((s) => s && s !== t.separator));
+  }
+
+  // Leest de inhoud veld voor veld volgens het sjabloon. Geeft null als het niet past.
+  function splitTemplate(str, t) {
+    const n = (t.fieldNames || []).length;
+    if (!n) return null;
+    const fields = [];
+    let pos = 0;
+    for (let i = 0; i < n - 1; i++) {
+      const sep = sepAt(t, i);
+      if (!sep) return null;
+      const at = str.indexOf(sep, pos);
+      if (at === -1) return null;
+      fields.push({ ...kvSplit(str.slice(pos, at), t.kv), index: i, after: sep });
+      pos = at + sep.length;
+    }
+    const last = str.slice(pos);
+    const used = new Set([t.separator, ...(t.separators || [])].filter(Boolean));
+    for (const s of used) if (last.includes(s)) return null;
+    fields.push({ ...kvSplit(last, t.kv), index: n - 1, after: '' });
+    return fields;
+  }
+
   // ---------- GS1 (Application Identifiers) ----------
 
   // [AI, naam, vaste lengte of null, maximale lengte, soort]
@@ -230,8 +294,8 @@
     if (isTemplateCode(content)) return false;
     if (t.mode === 'gs1') return !!parseGs1(content);
     if (t.prefix && !content.startsWith(t.prefix)) return false;
-    if (!t.separator || !content.includes(t.separator)) return false;
-    return split(content, t.separator, t.kv).length === (t.fieldNames || []).length;
+    if ((t.fieldNames || []).length < 2) return false;
+    return !!splitTemplate(content, t);
   }
 
   function findTemplate(templates, content) {
@@ -245,7 +309,7 @@
   function buildFromTemplate(t, values) {
     if (!values.some((v) => v !== '')) return '';
     const names = t.fieldNames || [];
-    return values.map((v, i) => (t.kv ? (names[i] || 'veld' + (i + 1)) + t.kv : '') + v).join(t.separator || '');
+    return values.map((v, i) => (t.kv ? (names[i] || 'veld' + (i + 1)) + t.kv : '') + v + (i < values.length - 1 ? sepAt(t, i) : '')).join('');
   }
 
   // ---------- Sjablonen delen via een QR-code ----------
@@ -255,6 +319,7 @@
   function templateToCode(t) {
     const o = { n: t.name, m: t.mode === 'gs1' ? 'gs1' : 'split', s: t.separator || '', k: t.kv || '', p: t.prefix || '', f: t.fieldNames || [] };
     if ((t.fieldDefaults || []).some((d) => d)) o.d = t.fieldDefaults;
+    if (hasPerFieldSeparators(t)) o.ss = t.separators;
     return TPL_PREFIX + JSON.stringify(o);
   }
 
@@ -276,6 +341,7 @@
         prefix: String(o.p || ''),
         fieldNames: list(o.f),
         fieldDefaults: list(o.d),
+        separators: list(o.ss),
       };
     } catch (e) {
       return null;
@@ -285,5 +351,6 @@
   window.Decoder = {
     tokens, hex, SEPARATORS, detectSeparator, split, parseGs1, matchesTemplate, findTemplate,
     buildFromTemplate, templateToCode, templateFromCode, isTemplateCode,
+    splitMulti, splitTemplate, sepAt, hasPerFieldSeparators,
   };
 })();
