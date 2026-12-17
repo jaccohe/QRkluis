@@ -11,6 +11,7 @@
     sms: 'Sms',
     contact: 'Contact',
     geo: 'Locatie',
+    template: 'Sjabloon',
   };
 
   function detectKind(content) {
@@ -22,6 +23,7 @@
     if (/^(sms|smsto):/i.test(c)) return 'sms';
     if (/^BEGIN:VCARD/i.test(c) || /^MECARD:/i.test(c)) return 'contact';
     if (/^geo:/i.test(c)) return 'geo';
+    if (c.startsWith('QRKLUIS:SJABLOON:')) return 'template';
     return 'text';
   }
 

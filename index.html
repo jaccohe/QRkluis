@@ -52,6 +52,7 @@
           <button id="btn-scan-save" class="btn primary">Opslaan in kluis</button>
           <a id="btn-scan-open" class="btn ghost" target="_blank" rel="noopener noreferrer" hidden>Openen</a>
           <button id="btn-scan-copy" class="btn ghost">Kopiëren</button>
+          <button id="btn-scan-import-tpl" class="btn primary" hidden>Sjabloon importeren</button>
           <button id="btn-scan-decode" class="btn ghost">Ontleden</button>
           <button id="btn-scan-again" class="btn ghost">Opnieuw scannen</button>
         </div>
@@ -144,6 +145,14 @@
           <button id="btn-create-share" class="btn ghost" disabled hidden>Delen</button>
         </div>
       </div>
+      <div class="card">
+        <div class="row between">
+          <h2 class="section-title flat">Mijn sjablonen</h2>
+          <button type="button" id="btn-tpl-new" class="btn ghost small">Nieuw sjabloon</button>
+        </div>
+        <ul id="tpl-list" class="tpl-list"></ul>
+        <p id="tpl-empty" class="muted small">Nog geen sjablonen. Maak er hier een, sla er een op via Ontleden, of scan de QR-code van een gedeeld sjabloon.</p>
+      </div>
     </section>
   </main>
 
@@ -165,6 +174,68 @@
       <span>Maken</span>
     </button>
   </nav>
+
+  <!-- SJABLOON BEWERKEN -->
+  <dialog id="tpl-editor" class="sheet">
+    <form id="tpl-form" method="dialog" autocomplete="off">
+      <div class="sheet-head">
+        <h2 id="tpl-editor-title">Nieuw sjabloon</h2>
+        <button type="button" id="btn-tpl-close" class="icon-btn" aria-label="Sluiten">✕</button>
+      </div>
+      <label class="field">
+        <span>Naam</span>
+        <input id="tpl-name" class="input" maxlength="60" required placeholder="bijv. Pakketlabel magazijn">
+      </label>
+      <div class="dec-options">
+        <label class="field">
+          <span>Scheidingsteken tussen de velden</span>
+          <select id="tpl-sep" class="input"></select>
+        </label>
+        <label class="field" id="tpl-custom-wrap" hidden>
+          <span>Eigen scheidingsteken</span>
+          <input id="tpl-custom" class="input mono" maxlength="10" placeholder="bijv. ::">
+        </label>
+        <label class="field">
+          <span>Sleutel/waarde-teken</span>
+          <input id="tpl-kv" class="input mono" maxlength="5" placeholder="bijv. =">
+        </label>
+      </div>
+      <label class="field">
+        <span>Herkennen als de inhoud begint met (optioneel)</span>
+        <input id="tpl-prefix" class="input mono" maxlength="40" placeholder="bijv. PKG|">
+      </label>
+      <div class="field">
+        <span>Velden</span>
+        <ol id="tpl-fields" class="tpl-fields"></ol>
+        <button type="button" id="btn-tpl-addfield" class="btn ghost small">+ Veld toevoegen</button>
+      </div>
+      <div class="field">
+        <span>Voorbeeld van de inhoud</span>
+        <pre id="tpl-example" class="content raw"></pre>
+      </div>
+      <div class="row wrap">
+        <button type="submit" class="btn primary">Opslaan</button>
+        <button type="button" id="btn-tpl-share" class="btn ghost">Delen als QR</button>
+        <button type="button" id="btn-tpl-delete" class="btn ghost danger" hidden>Verwijderen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- SJABLOON DELEN -->
+  <dialog id="tpl-qr" class="sheet">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="tpl-qr-title">Sjabloon delen</h2>
+        <button type="button" id="btn-tpl-qr-close" class="icon-btn" aria-label="Sluiten">✕</button>
+      </div>
+      <div id="tpl-qr-box" class="qr-box big"></div>
+      <p class="muted small">Scan deze code met QRkluis op een ander apparaat en tik op <strong>Sjabloon importeren</strong>.</p>
+      <div class="row wrap">
+        <button type="button" id="btn-tpl-qr-download" class="btn ghost">Download PNG</button>
+        <button type="button" id="btn-tpl-qr-save" class="btn ghost">Opslaan in kluis</button>
+      </div>
+    </div>
+  </dialog>
 
   <!-- ONTLEDEN -->
   <dialog id="decoder" class="sheet">
@@ -239,6 +310,7 @@
         <a id="btn-view-open" class="btn primary" target="_blank" rel="noopener noreferrer" hidden>Openen</a>
         <button type="button" id="btn-view-copy" class="btn ghost">Kopiëren</button>
         <button type="button" id="btn-view-download" class="btn ghost">Download PNG</button>
+        <button type="button" id="btn-view-import-tpl" class="btn ghost" hidden>Sjabloon importeren</button>
         <button type="button" id="btn-view-decode" class="btn ghost">Ontleden</button>
         <button type="button" id="btn-view-edit" class="btn ghost">Bewerken</button>
       </div>

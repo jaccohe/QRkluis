@@ -362,3 +362,14 @@ textarea.input { resize: vertical; }
 .dec-note { grid-column: 2 / 3; font-size: 0.8rem; color: var(--muted); }
 .dec-copy { grid-row: 1 / span 3; grid-column: 3; min-height: 34px; padding: 4px 10px; font-size: 0.8rem; }
 .dec-template { margin-top: 4px; }
+
+/* Sjablonen */
+.section-title.flat { margin: 0; }
+.tpl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tpl-item { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.tpl-item-name { font-weight: 600; }
+.tpl-item .hist-actions .btn { min-height: 32px; }
+.tpl-fields { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tpl-field { display: grid; grid-template-columns: 22px 1fr 1fr auto; gap: 6px; align-items: center; }
+.tpl-field .input { min-height: 38px; padding: 6px 8px; font-weight: 400; }
+.tpl-field .icon-btn { width: 34px; height: 34px; font-size: 1rem; }

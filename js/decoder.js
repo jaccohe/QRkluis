@@ -227,6 +227,7 @@
 
   // Past een sjabloon bij deze inhoud? Zelfde scheidingsteken en aantal velden, en het voorvoegsel klopt.
   function matchesTemplate(t, content) {
+    if (isTemplateCode(content)) return false;
     if (t.mode === 'gs1') return !!parseGs1(content);
     if (t.prefix && !content.startsWith(t.prefix)) return false;
     if (!t.separator || !content.includes(t.separator)) return false;
@@ -238,5 +239,51 @@
       templates.find((t) => !t.prefix && matchesTemplate(t, content)) || null;
   }
 
-  window.Decoder = { tokens, hex, SEPARATORS, detectSeparator, split, parseGs1, matchesTemplate, findTemplate };
+  // ---------- Codes maken met een sjabloon ----------
+
+  // Zet ingevulde waarden om in de inhoud van een code, volgens het sjabloon.
+  function buildFromTemplate(t, values) {
+    if (!values.some((v) => v !== '')) return '';
+    const names = t.fieldNames || [];
+    return values.map((v, i) => (t.kv ? (names[i] || 'veld' + (i + 1)) + t.kv : '') + v).join(t.separator || '');
+  }
+
+  // ---------- Sjablonen delen via een QR-code ----------
+
+  const TPL_PREFIX = 'QRKLUIS:SJABLOON:1:';
+
+  function templateToCode(t) {
+    const o = { n: t.name, m: t.mode === 'gs1' ? 'gs1' : 'split', s: t.separator || '', k: t.kv || '', p: t.prefix || '', f: t.fieldNames || [] };
+    if ((t.fieldDefaults || []).some((d) => d)) o.d = t.fieldDefaults;
+    return TPL_PREFIX + JSON.stringify(o);
+  }
+
+  function isTemplateCode(str) {
+    return typeof str === 'string' && str.startsWith(TPL_PREFIX);
+  }
+
+  function templateFromCode(str) {
+    if (!isTemplateCode(str)) return null;
+    try {
+      const o = JSON.parse(str.slice(TPL_PREFIX.length));
+      if (!o || typeof o.n !== 'string' || !o.n.trim()) return null;
+      const list = (a) => (Array.isArray(a) ? a.map((x) => String(x == null ? '' : x)) : []);
+      return {
+        name: o.n.trim().slice(0, 60),
+        mode: o.m === 'gs1' ? 'gs1' : 'split',
+        separator: String(o.s || ''),
+        kv: String(o.k || ''),
+        prefix: String(o.p || ''),
+        fieldNames: list(o.f),
+        fieldDefaults: list(o.d),
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  window.Decoder = {
+    tokens, hex, SEPARATORS, detectSeparator, split, parseGs1, matchesTemplate, findTemplate,
+    buildFromTemplate, templateToCode, templateFromCode, isTemplateCode,
+  };
 })();
