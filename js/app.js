@@ -7,6 +7,29 @@
 
   // ---------- Algemeen ----------
 
+  // Lange inhoud ingeklapt tonen, met een knop om alles te zien. Stuurtekens worden zichtbaar.
+  function showContent(pre, btn, text) {
+    pre.textContent = '';
+    for (const t of Decoder.tokens(text)) {
+      if (t.ctrl) {
+        const span = document.createElement('span');
+        span.className = 'ctrl';
+        span.textContent = t.ctrl;
+        pre.appendChild(span);
+      } else {
+        pre.appendChild(document.createTextNode(t.text));
+      }
+    }
+    const long = text.length > 240 || text.split('\n').length > 6;
+    pre.classList.toggle('clamped', long);
+    btn.hidden = !long;
+    btn.textContent = 'Toon alles (' + Array.from(text).length + ' tekens)';
+    btn.onclick = () => {
+      const clamped = pre.classList.toggle('clamped');
+      btn.textContent = clamped ? 'Toon alles (' + Array.from(text).length + ' tekens)' : 'Minder tonen';
+    };
+  }
+
   let toastTimer;
   function toast(msg) {
     const el = $('#toast');
@@ -241,7 +264,7 @@
     $('#scan-result-type').textContent = QR.KIND_LABELS[kind];
     $('#scan-result-format').textContent = FORMAT_NAMES[lastFormat];
     $('#btn-scan-import-tpl').hidden = !Decoder.isTemplateCode(value);
-    $('#scan-result-content').textContent = value;
+    showContent($('#scan-result-content'), $('#btn-scan-more'), value);
     const href = QR.openableHref(value);
     const open = $('#btn-scan-open');
     open.hidden = !href;
@@ -549,6 +572,7 @@
     const raw = $('#dec-raw');
     if ($('#dec-hex').checked) raw.textContent = Decoder.hex(dec.content);
     else renderTokens(raw, dec.content);
+    $('#dec-raw-len').textContent = '(' + Array.from(dec.content).length + ' tekens)';
 
     const mode = $('#dec-sep').value;
     $('#dec-custom-wrap').hidden = mode !== 'custom';
@@ -602,6 +626,7 @@
       const value = document.createElement('div');
       value.className = 'dec-value' + (f.value ? '' : ' empty');
       if (f.value) renderTokens(value, f.value); else value.textContent = '(leeg)';
+      value.addEventListener('click', () => li.classList.toggle('open'));
       li.append(num, name, copyBtn, value);
       if (f.after && (mode === 'multi' || mode === 'template')) {
         const after = document.createElement('div');
@@ -617,6 +642,29 @@
       }
       list.appendChild(li);
     });
+    $('#dec-tools').hidden = fields.length <= 5;
+    list.classList.toggle('compact', $('#dec-compact').checked);
+    applyDecFilter();
+  }
+
+  // Zoeken en lege velden verbergen, zonder de lijst opnieuw op te bouwen.
+  function applyDecFilter() {
+    const q = $('#dec-filter').value.trim().toLowerCase();
+    const hideEmpty = $('#dec-hide-empty').checked;
+    const rows = document.querySelectorAll('#dec-fields .dec-field');
+    let shown = 0;
+    rows.forEach((li, i) => {
+      const f = (dec.fields || [])[i] || { value: '' };
+      const nameEl = li.querySelector('.dec-name');
+      const name = (nameEl.value || nameEl.placeholder || '').toLowerCase();
+      const hit = !q || name.includes(q) || f.value.toLowerCase().includes(q) || String(i + 1) === q;
+      const visible = hit && !(hideEmpty && !f.value);
+      li.hidden = !visible;
+      if (visible) shown++;
+    });
+    const info = $('#dec-filter-info');
+    info.hidden = shown === rows.length;
+    info.textContent = shown + ' van de ' + rows.length + ' velden zichtbaar.';
   }
 
   function describeSep(sep) {
@@ -684,6 +732,12 @@
       renderDecoder([]);
       fillTemplateSelect();
     }
+    $('#dec-filter').value = '';
+    const pref = localStorage.getItem('qrkluis-dec-compact');
+    $('#dec-compact').checked = pref === null ? (dec.fields || []).length > 8 : pref === '1';
+    $('#dec-fields').classList.toggle('compact', $('#dec-compact').checked);
+    $('#dec-raw-box').open = dec.content.length <= 160;
+    applyDecFilter();
     stopCamera();
     if (!decDialog.open) decDialog.showModal();
   }
@@ -693,6 +747,12 @@
   $('#dec-multi-custom').addEventListener('input', () => renderDecoder());
   $('#dec-kv').addEventListener('input', () => renderDecoder());
   $('#dec-hex').addEventListener('change', () => renderDecoder());
+  $('#dec-filter').addEventListener('input', applyDecFilter);
+  $('#dec-hide-empty').addEventListener('change', applyDecFilter);
+  $('#dec-compact').addEventListener('change', () => {
+    localStorage.setItem('qrkluis-dec-compact', $('#dec-compact').checked ? '1' : '0');
+    $('#dec-fields').classList.toggle('compact', $('#dec-compact').checked);
+  });
   $('#dec-template').addEventListener('change', () => {
     const t = dec.templates.find((x) => x.id === $('#dec-template').value) || null;
     if (t) applyTemplate(t); else { dec.template = null; fillTemplateSelect(); }
@@ -795,7 +855,7 @@
     $('#view-title').textContent = item.title || QR.summary(item.content) || 'QR-code';
     renderQrInto($('#view-qr'), item.content, 'M', item.format);
     $('#view-kind').textContent = QR.KIND_LABELS[item.kind] || 'Tekst';
-    $('#view-content').textContent = item.content;
+    showContent($('#view-content'), $('#btn-view-more'), item.content);
     $('#view-notes').textContent = item.notes || '';
     $('#view-notes').hidden = !item.notes;
     $('#view-meta').textContent = $('#detail-meta').textContent = metaText(item);

@@ -37,7 +37,7 @@ Het versienummer staat op twee plekken die gelijk moeten blijven: `js/version.js
 
 | Versie | Wijzigingen |
 | --- | --- |
-| 1.7.0 | Meerdere scheidingstekens: per veld een eigen teken in sjablonen, en in Ontleden splitsen op meerdere tekens tegelijk |
+| 1.7.0 | Meerdere scheidingstekens: per veld een eigen teken in sjablonen, en in Ontleden splitsen op meerdere tekens tegelijk. Overzichtelijk bij veel data: compacte tabel, zoeken in velden, lege velden verbergen, ruwe inhoud inklapbaar, lange inhoud ingeklapt |
 | 1.6.0 | Sjablonen zelf maken en beheren (in Maken), codes maken met een sjabloon, sjablonen delen en importeren via een QR-code |
 | 1.5.0 | Ontleden: onzichtbare tekens tonen, splitsen op scheidingsteken, sleutel/waarde, GS1, sjablonen die vanzelf herkend worden |
 | 1.4.0 | Data Matrix scannen (camera en afbeelding) en tekenen: opgeslagen Data Matrix-scans worden als Data Matrix getoond, codetype kiezen bij maken en bewerken |

@@ -48,6 +48,7 @@
           <span class="muted small">Gescand</span>
         </div>
         <pre id="scan-result-content" class="content"></pre>
+        <button type="button" id="btn-scan-more" class="link-btn" hidden>Toon alles</button>
         <div class="row wrap">
           <button id="btn-scan-save" class="btn primary">Opslaan in kluis</button>
           <a id="btn-scan-open" class="btn ghost" target="_blank" rel="noopener noreferrer" hidden>Openen</a>
@@ -245,14 +246,14 @@
         <h2>Ontleden</h2>
         <button type="button" id="btn-dec-close" class="icon-btn" aria-label="Sluiten">✕</button>
       </div>
-      <div class="field">
-        <div class="row between">
-          <span>Ruwe inhoud</span>
-          <label class="check small"><input id="dec-hex" type="checkbox"> Hex</label>
+      <details id="dec-raw-box" class="raw-box">
+        <summary>Ruwe inhoud <span id="dec-raw-len" class="muted small"></span></summary>
+        <div class="raw-body">
+          <label class="check small"><input id="dec-hex" type="checkbox"> Toon als hex</label>
+          <pre id="dec-raw" class="content raw"></pre>
+          <p class="muted small">Onzichtbare tekens staan in een gekleurd blokje, zoals <span class="ctrl">GS</span>.</p>
         </div>
-        <pre id="dec-raw" class="content raw"></pre>
-        <p class="muted small">Onzichtbare tekens staan in een gekleurd blokje, zoals <span class="ctrl">GS</span>.</p>
-      </div>
+      </details>
       <div class="dec-options">
         <label class="field">
           <span>Splitsen op</span>
@@ -273,7 +274,15 @@
         </label>
       </div>
       <p id="dec-info" class="muted small"></p>
+      <div id="dec-tools" class="dec-tools" hidden>
+        <input id="dec-filter" type="search" class="input" placeholder="Zoek in velden…" aria-label="Zoek in velden">
+        <div class="row wrap">
+          <label class="check small"><input id="dec-compact" type="checkbox"> Compacte tabel</label>
+          <label class="check small"><input id="dec-hide-empty" type="checkbox"> Lege velden verbergen</label>
+        </div>
+      </div>
       <ol id="dec-fields" class="dec-fields"></ol>
+      <p id="dec-filter-info" class="muted small" hidden></p>
       <div class="card dec-template">
         <label class="field">
           <span>Sjabloon</span>
@@ -310,6 +319,7 @@
         <button type="button" id="btn-view-fav" class="icon-btn fav-toggle" aria-pressed="false" aria-label="Favoriet">☆</button>
       </div>
       <pre id="view-content" class="content"></pre>
+      <button type="button" id="btn-view-more" class="link-btn" hidden>Toon alles</button>
       <p id="view-notes" class="notes" hidden></p>
       <p id="view-meta" class="muted small"></p>
       <div class="row wrap">
