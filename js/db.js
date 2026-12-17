@@ -3,7 +3,8 @@
   'use strict';
 
   const DB_NAME = 'qrkluis';
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
+  const TEMPLATES = 'templates';
   const HISTORY = 'history';
   const HISTORY_MAX = 500;
   const STORE = 'codes';
@@ -21,6 +22,9 @@
         }
         if (!db.objectStoreNames.contains(HISTORY)) {
           db.createObjectStore(HISTORY, { keyPath: 'id' }).createIndex('scannedAt', 'scannedAt');
+        }
+        if (!db.objectStoreNames.contains(TEMPLATES)) {
+          db.createObjectStore(TEMPLATES, { keyPath: 'id' });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -112,6 +116,21 @@
     },
     removeHistory(id) {
       return tx('readwrite', (s) => reqToPromise(s.delete(id)), HISTORY);
+    },
+    // Decoder-sjablonen: hoe een eigen datastructuur gesplitst en benoemd wordt.
+    templates() {
+      return tx('readonly', (s) => reqToPromise(s.getAll()), TEMPLATES)
+        .then((items) => items.sort((a, b) => a.name.localeCompare(b.name, 'nl')));
+    },
+    saveTemplate(t) {
+      const item = { ...t, id: t.id || newId(), updatedAt: Date.now() };
+      return tx('readwrite', (s) => reqToPromise(s.put(item)), TEMPLATES).then(() => item);
+    },
+    removeTemplate(id) {
+      return tx('readwrite', (s) => reqToPromise(s.delete(id)), TEMPLATES);
+    },
+    importTemplates(items) {
+      return tx('readwrite', (s) => Promise.all(items.map((i) => reqToPromise(s.put(i)))), TEMPLATES);
     },
     clearHistory() {
       return tx('readwrite', (s) => reqToPromise(s.clear()), HISTORY);
