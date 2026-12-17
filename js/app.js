@@ -492,6 +492,10 @@
   // Zet stuurtekens om in zichtbare blokjes.
   function renderTokens(el, str) {
     el.textContent = '';
+    appendTokens(el, str);
+  }
+
+  function appendTokens(el, str) {
     for (const t of Decoder.tokens(str)) {
       if (t.ctrl) {
         const span = document.createElement('span');
@@ -503,6 +507,47 @@
         el.appendChild(document.createTextNode(t.text));
       }
     }
+  }
+
+  // Toont de inhoud met elk scheidingsteken in zijn eigen kleur, en het eindteken apart.
+  // seps: lijst van tekens, op volgorde van kleur. end: eindteken dat aan het einde staat.
+  function renderMarked(el, str, seps, end) {
+    el.textContent = '';
+    const tail = end && str.endsWith(end) ? end : '';
+    const body = tail ? str.slice(0, -tail.length) : str;
+    const order = seps.filter(Boolean).map((s, i) => ({ s, i })).sort((a, b) => b.s.length - a.s.length);
+    let buf = '';
+    let i = 0;
+    while (i < body.length) {
+      const hit = order.length ? order.find((o) => body.startsWith(o.s, i)) : null;
+      if (hit) {
+        if (buf) { appendTokens(el, buf); buf = ''; }
+        const mark = document.createElement('span');
+        mark.className = 'sepmark sc-' + (hit.i % 4);
+        mark.title = 'Scheidingsteken ' + describeSep(hit.s);
+        appendTokens(mark, hit.s);
+        el.appendChild(mark);
+        i += hit.s.length;
+      } else {
+        buf += body[i];
+        i++;
+      }
+    }
+    if (buf) appendTokens(el, buf);
+    if (tail) {
+      const mark = document.createElement('span');
+      mark.className = 'sepmark endmark';
+      mark.title = 'Eindteken';
+      appendTokens(mark, tail);
+      el.appendChild(mark);
+    }
+  }
+
+  // Scheidingstekens op volgorde van hoe vaak ze voorkomen; de eerste is de hoofdscheiding.
+  function separatorRanking(fields) {
+    const counts = new Map();
+    for (const f of fields) if (f.after) counts.set(f.after, (counts.get(f.after) || 0) + 1);
+    return Array.from(counts.keys()).sort((a, b) => counts.get(b) - counts.get(a));
   }
 
   function fillSeparatorSelect(gs1Ok) {
@@ -571,46 +616,74 @@
 
   function renderDecoder(names) {
     const raw = $('#dec-raw');
-    if ($('#dec-hex').checked) raw.textContent = Decoder.hex(dec.content);
-    else renderTokens(raw, dec.content);
     $('#dec-raw-len').textContent = '(' + Array.from(dec.content).length + ' tekens)';
 
     const mode = $('#dec-sep').value;
     $('#dec-custom-wrap').hidden = mode !== 'custom';
     $('#dec-multi-wrap').hidden = mode !== 'multi';
     $('#dec-kv-wrap').hidden = mode === 'gs1' || mode === 'template';
+    $('#dec-end-wrap').hidden = mode === 'gs1';
     const keepNames = names || currentNames();
+
+    // Eindteken: haal het eraf voor het splitsen en meld of het einde van de code is bereikt.
+    const end = mode === 'gs1' ? '' : Decoder.unescapeSep($('#dec-end').value);
+    let body = dec.content;
+    let endFound = null;
+    if (end) {
+      const stripped = Decoder.stripTerminator(dec.content, end);
+      endFound = stripped !== null;
+      if (endFound) body = stripped;
+    }
 
     let fields;
     if (mode === 'gs1') {
       fields = Decoder.parseGs1(dec.content) || [];
       $('#dec-info').textContent = fields.length + ' GS1-velden herkend.';
     } else if (mode === 'template' && dec.template) {
-      fields = Decoder.splitTemplate(dec.content, dec.template);
+      fields = Decoder.splitTemplate(body, { ...dec.template, terminator: '' });
       $('#dec-info').textContent = fields
         ? fields.length + ' velden, met een eigen scheidingsteken per veld (sjabloon).'
         : 'Deze inhoud past niet op het sjabloon "' + dec.template.name + '".';
       fields = fields || [];
     } else if (mode === 'multi') {
       const seps = multiSeparators();
-      fields = Decoder.splitMulti(dec.content, seps, $('#dec-kv').value);
+      fields = Decoder.splitMulti(body, seps, $('#dec-kv').value);
       $('#dec-info').textContent = seps.length
         ? fields.length + ' velden, gesplitst op ' + seps.length + ' tekens.'
         : 'Kies hieronder één of meer tekens.';
     } else {
       const sep = currentSeparator();
-      fields = Decoder.split(dec.content, sep, $('#dec-kv').value);
+      fields = Decoder.split(body, sep, $('#dec-kv').value);
       $('#dec-info').textContent = sep
         ? fields.length + ' velden, gesplitst op ' + describeSep(sep) + '.'
         : 'Niet gesplitst. Kies een scheidingsteken.';
     }
     dec.fields = fields;
 
+    // Meerdere scheidingstekens: de meest gebruikte is de hoofdscheiding, de andere
+    // krijgen een gekleurde scheidslijn zodat de groepen in de data zichtbaar worden.
+    const perField = mode === 'multi' || mode === 'template';
+    const ranking = perField ? separatorRanking(fields) : [];
+    const grouped = ranking.length > 1;
+    const plainSep = perField ? '' : (mode === 'gs1' ? '' : currentSeparator());
+
+    if ($('#dec-hex').checked) raw.textContent = Decoder.hex(dec.content);
+    else if (mode === 'gs1') renderTokens(raw, dec.content);
+    else renderMarked(raw, dec.content, perField ? ranking : [plainSep], endFound ? end : '');
+
+    const endInfo = $('#dec-end-info');
+    endInfo.hidden = !end;
+    endInfo.className = 'end-info ' + (endFound ? 'ok' : 'missing');
+    endInfo.textContent = endFound
+      ? '✓ Eindteken ' + describeSep(end) + ' gevonden: het einde van de code is bereikt.'
+      : '⚠ Eindteken ' + describeSep(end) + ' ontbreekt: de code is mogelijk niet compleet of afgekapt.';
+
     const list = $('#dec-fields');
     list.textContent = '';
+    let group = 0;
     fields.forEach((f, i) => {
       const li = document.createElement('li');
-      li.className = 'dec-field';
+      li.className = 'dec-field' + (grouped && group % 2 ? ' grp-alt' : '');
       const num = document.createElement('span');
       num.className = 'dec-num';
       num.textContent = i + 1;
@@ -629,10 +702,15 @@
       if (f.value) renderTokens(value, f.value); else value.textContent = '(leeg)';
       value.addEventListener('click', () => li.classList.toggle('open'));
       li.append(num, name, copyBtn, value);
-      if (f.after && (mode === 'multi' || mode === 'template')) {
+      const rank = f.after ? ranking.indexOf(f.after) : -1;
+      if (f.after && perField) {
         const after = document.createElement('div');
         after.className = 'dec-after';
-        after.textContent = 'gevolgd door ' + describeSep(f.after);
+        after.append('gevolgd door ');
+        const chip = document.createElement('span');
+        chip.className = 'sepmark sc-' + (rank % 4);
+        chip.textContent = describeSep(f.after);
+        after.appendChild(chip);
         li.appendChild(after);
       }
       if (f.note) {
@@ -642,7 +720,32 @@
         li.appendChild(note);
       }
       list.appendChild(li);
+      if (grouped && rank > 0) {
+        const div = document.createElement('li');
+        div.className = 'dec-divider sc-' + (rank % 4);
+        const label = document.createElement('span');
+        label.textContent = describeSep(f.after);
+        div.appendChild(label);
+        list.appendChild(div);
+        group++;
+      }
     });
+    if (end && fields.length && mode !== 'gs1') {
+      const li = document.createElement('li');
+      li.className = 'dec-endrow ' + (endFound ? 'ok' : 'missing');
+      li.textContent = endFound ? 'Einde van de code ' : 'Geen eindteken gevonden';
+      if (endFound) {
+        const chip = document.createElement('span');
+        chip.className = 'sepmark endmark';
+        appendTokens(chip, end);
+        li.appendChild(chip);
+      }
+      list.appendChild(li);
+    }
+    if (grouped) {
+      $('#dec-info').textContent += ' Hoofdscheiding: ' + describeSep(ranking[0]) + '. Een gekleurde lijn markeert ' +
+        ranking.slice(1).map(describeSep).join(', ') + '.';
+    }
     $('#dec-tools').hidden = fields.length <= 5;
     list.classList.toggle('compact', $('#dec-compact').checked);
     applyDecFilter();
@@ -663,6 +766,8 @@
       li.hidden = !visible;
       if (visible) shown++;
     });
+    const filtering = !!q || hideEmpty;
+    document.querySelectorAll('#dec-fields .dec-divider').forEach((d) => { d.hidden = filtering; });
     const info = $('#dec-filter-info');
     info.hidden = shown === rows.length;
     info.textContent = shown + ' van de ' + rows.length + ' velden zichtbaar.';
@@ -670,7 +775,9 @@
 
   function describeSep(sep) {
     const known = Decoder.SEPARATORS.find((s) => s.value === sep);
-    return known ? known.label : '"' + sep + '"';
+    if (known) return known.label;
+    const shown = Decoder.tokens(sep).map((t) => t.ctrl ? '<' + t.ctrl + '>' : t.text).join('');
+    return '"' + shown + '"';
   }
 
   function fillTemplateSelect() {
@@ -689,6 +796,7 @@
 
   function applyTemplate(t) {
     dec.template = t;
+    if (t) $('#dec-end').value = escapeSep(t.terminator || '');
     if (t && t.mode === 'gs1') {
       $('#dec-sep').value = 'gs1';
       $('#dec-kv').value = '';
@@ -723,6 +831,7 @@
     $('#dec-custom').value = '';
     $('#dec-multi-custom').value = '';
     $('#dec-kv').value = '';
+    $('#dec-end').value = '';
     $('#dec-hex').checked = false;
     const t = Decoder.findTemplate(dec.templates, dec.content);
     if (t) {
@@ -747,6 +856,7 @@
   $('#dec-custom').addEventListener('input', () => renderDecoder());
   $('#dec-multi-custom').addEventListener('input', () => renderDecoder());
   $('#dec-kv').addEventListener('input', () => renderDecoder());
+  $('#dec-end').addEventListener('input', () => renderDecoder());
   $('#dec-hex').addEventListener('change', () => renderDecoder());
   $('#dec-filter').addEventListener('input', applyDecFilter);
   $('#dec-hide-empty').addEventListener('change', applyDecFilter);
@@ -781,6 +891,7 @@
       separators: separators.some((s) => s !== sep) ? separators : [],
       kv: mode === 'gs1' ? '' : $('#dec-kv').value,
       prefix: $('#dec-prefix').value,
+      terminator: mode === 'gs1' ? '' : Decoder.unescapeSep($('#dec-end').value),
       fieldNames: mode === 'gs1' ? [] : currentNames(),
       fieldDefaults: dec.template ? (dec.template.fieldDefaults || []) : [],
     });
@@ -1134,7 +1245,7 @@
       sub.className = 'muted small';
       sub.textContent = t.mode === 'gs1'
         ? 'GS1'
-        : (t.fieldNames || []).length + ' velden · ' + (Decoder.hasPerFieldSeparators(t) ? 'teken per veld' : sepLabel(t.separator)) + (t.kv ? ' · sleutel' + t.kv + 'waarde' : '');
+        : (t.fieldNames || []).length + ' velden · ' + (Decoder.hasPerFieldSeparators(t) ? 'teken per veld' : sepLabel(t.separator)) + (t.kv ? ' · sleutel' + t.kv + 'waarde' : '') + (t.terminator ? ' · eindteken ' + escapeSep(t.terminator) : '');
       const actions = document.createElement('div');
       actions.className = 'hist-actions';
       if (t.mode !== 'gs1') actions.appendChild(smallBtn('Code maken', () => useTemplate(t.id), 'primary'));
@@ -1148,7 +1259,9 @@
   function sepLabel(sep) {
     if (!sep) return 'niet gesplitst';
     const known = Decoder.SEPARATORS.find((s) => s.value === sep);
-    return known ? known.label : '"' + sep + '"';
+    if (known) return known.label;
+    const shown = Decoder.tokens(sep).map((t) => t.ctrl ? '<' + t.ctrl + '>' : t.text).join('');
+    return '"' + shown + '"';
   }
 
   // Soort-keuze in Maken: vaste soorten plus de eigen sjablonen.
@@ -1269,6 +1382,7 @@
       separator: tplSeparator(),
       kv: $('#tpl-kv').value,
       prefix: $('#tpl-prefix').value,
+      terminator: Decoder.unescapeSep($('#tpl-end').value),
       fieldNames: rows.map((r) => r.querySelector('.tpl-fname').value.trim()),
       fieldDefaults: rows.map((r) => r.querySelector('.tpl-fdef').value),
       separators: rows.slice(0, -1).map((r) => {
@@ -1284,7 +1398,9 @@
     $('#tpl-custom-wrap').hidden = $('#tpl-sep').value !== 'custom';
     const t = readTplForm();
     const values = t.fieldNames.map((n, i) => t.fieldDefaults[i] || '<' + (n || 'veld ' + (i + 1)) + '>');
-    renderTokens($('#tpl-example'), values.length ? Decoder.buildFromTemplate(t, values) : '(nog geen velden)');
+    if (!values.length) { renderTokens($('#tpl-example'), '(nog geen velden)'); return; }
+    const seps = values.slice(0, -1).map((v, i) => Decoder.sepAt(t, i));
+    renderMarked($('#tpl-example'), Decoder.buildFromTemplate(t, values), separatorRanking(seps.map((after) => ({ after }))), t.terminator);
   }
 
   function openTemplateEditor(t) {
@@ -1298,12 +1414,13 @@
     $('#tpl-custom').value = t && !known ? escapeSep(t.separator) : '';
     $('#tpl-kv').value = t ? (t.kv || '') : '';
     $('#tpl-prefix').value = t ? (t.prefix || '') : '';
+    $('#tpl-end').value = t ? escapeSep(t.terminator || '') : '';
     $('#tpl-fields').textContent = '';
     const names = t ? (t.fieldNames || []) : ['', ''];
     names.forEach((n, i) => addTplField(n, t && t.fieldDefaults ? t.fieldDefaults[i] : '',
       t && t.separators && t.separators[i] !== t.separator ? t.separators[i] : ''));
     const gs1 = t && t.mode === 'gs1';
-    $('#tpl-form').querySelectorAll('.dec-options, #tpl-fields, #btn-tpl-addfield').forEach((el) => { el.hidden = gs1; });
+    $('#tpl-form').querySelectorAll('.dec-options, #tpl-fields, #btn-tpl-addfield, #tpl-end-wrap').forEach((el) => { el.hidden = gs1; });
     updateTplExample();
     stopCamera();
     if (!tplDialog.open) tplDialog.showModal();
@@ -1430,6 +1547,7 @@
           fieldNames: Array.isArray(t.fieldNames) ? t.fieldNames.map(String) : [],
           fieldDefaults: Array.isArray(t.fieldDefaults) ? t.fieldDefaults.map(String) : [],
           separators: Array.isArray(t.separators) ? t.separators.map(String) : [],
+          terminator: String(t.terminator || ''),
           updatedAt: Number(t.updatedAt) || now,
         }));
         await DB.importTemplates(templates);
