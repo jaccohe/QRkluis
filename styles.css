@@ -284,7 +284,7 @@ textarea.input { resize: vertical; }
   .sheet { margin: auto; border-radius: 20px; }
 }
 .sheet::backdrop { background: rgba(0, 0, 0, 0.45); }
-.sheet form {
+.sheet form, .sheet-body {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -333,3 +333,10 @@ textarea.input { resize: vertical; }
 .hist-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .hist-actions .btn { min-height: 34px; padding: 4px 12px; font-size: 0.85rem; font-weight: 500; }
 .tab span { white-space: nowrap; }
+
+/* Bekijkvenster */
+.qr-box.big svg { width: min(100%, 320px); }
+.sheet-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-toggle { font-size: 1.5rem; color: var(--muted); }
+.fav-toggle[aria-pressed="true"] { color: #e0a100; }
+.notes { margin: 0; white-space: pre-wrap; word-break: break-word; }

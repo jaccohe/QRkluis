@@ -158,11 +158,35 @@
     </button>
   </nav>
 
+  <!-- BEKIJKEN -->
+  <dialog id="view" class="sheet">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="view-title">QR-code</h2>
+        <button type="button" id="btn-view-close" class="icon-btn" aria-label="Sluiten">✕</button>
+      </div>
+      <div id="view-qr" class="qr-box big"></div>
+      <div class="card-head">
+        <span id="view-kind" class="chip"></span>
+        <button type="button" id="btn-view-fav" class="icon-btn fav-toggle" aria-pressed="false" aria-label="Favoriet">☆</button>
+      </div>
+      <pre id="view-content" class="content"></pre>
+      <p id="view-notes" class="notes" hidden></p>
+      <p id="view-meta" class="muted small"></p>
+      <div class="row wrap">
+        <a id="btn-view-open" class="btn primary" target="_blank" rel="noopener noreferrer" hidden>Openen</a>
+        <button type="button" id="btn-view-copy" class="btn ghost">Kopiëren</button>
+        <button type="button" id="btn-view-download" class="btn ghost">Download PNG</button>
+        <button type="button" id="btn-view-edit" class="btn ghost">Bewerken</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- DETAIL / BEWERKEN -->
   <dialog id="detail" class="sheet">
     <form id="detail-form" method="dialog">
       <div class="sheet-head">
-        <h2>QR-code</h2>
+        <h2>Bewerken</h2>
         <button type="button" id="btn-detail-close" class="icon-btn" aria-label="Sluiten">✕</button>
       </div>
       <div id="detail-qr" class="qr-box"></div>
