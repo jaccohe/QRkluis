@@ -1,6 +1,6 @@
 # QRkluis
 
-**Versie 1.7.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
+**Versie 1.7.1** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
 
 Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te **bewerken** en zelf te **maken**. Werkt offline dankzij een service worker. Er gaat niets naar een server: alles staat in IndexedDB in je eigen browser.
 
@@ -37,6 +37,7 @@ Het versienummer staat op twee plekken die gelijk moeten blijven: `js/version.js
 
 | Versie | Wijzigingen |
 | --- | --- |
+| 1.7.1 | Meerdere eigen tekens typen in één tekstvak (`|;#`), reeksen met spaties ertussen (`:: ;;`), onzichtbare tekens als `\x1D`, `\t`, `\n`; eigen teken per veld in de sjablooneditor |
 | 1.7.0 | Meerdere scheidingstekens: per veld een eigen teken in sjablonen, en in Ontleden splitsen op meerdere tekens tegelijk. Overzichtelijk bij veel data: compacte tabel, zoeken in velden, lege velden verbergen, ruwe inhoud inklapbaar, lange inhoud ingeklapt |
 | 1.6.0 | Sjablonen zelf maken en beheren (in Maken), codes maken met een sjabloon, sjablonen delen en importeren via een QR-code |
 | 1.5.0 | Ontleden: onzichtbare tekens tonen, splitsen op scheidingsteken, sleutel/waarde, GS1, sjablonen die vanzelf herkend worden |

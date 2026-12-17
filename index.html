@@ -194,7 +194,7 @@
         </label>
         <label class="field" id="tpl-custom-wrap" hidden>
           <span>Eigen scheidingsteken</span>
-          <input id="tpl-custom" class="input mono" maxlength="10" placeholder="bijv. ::">
+          <input id="tpl-custom" class="input mono" maxlength="20" placeholder="bijv. :: of \x1D">
         </label>
         <label class="field">
           <span>Sleutel/waarde-teken</span>
@@ -261,12 +261,13 @@
         </label>
         <label class="field" id="dec-custom-wrap" hidden>
           <span>Eigen scheidingsteken</span>
-          <input id="dec-custom" class="input mono" maxlength="10" placeholder="bijv. ::">
+          <input id="dec-custom" class="input mono" maxlength="20" placeholder="bijv. :: of \x1D">
         </label>
         <div class="field" id="dec-multi-wrap" hidden>
           <span>Splitsen op al deze tekens</span>
           <div id="dec-multi" class="chips"></div>
-          <input id="dec-multi-custom" class="input mono" maxlength="10" placeholder="Extra eigen teken (optioneel)">
+          <input id="dec-multi-custom" class="input mono" maxlength="60" placeholder="Eigen tekens, bijv. |;#" aria-label="Eigen scheidingstekens">
+          <p class="muted small">Typ ze achter elkaar: elk teken telt apart (<code>|;#</code> = drie tekens). Is een scheiding langer dan één teken, zet dan spaties ertussen (<code>:: ;; ##</code>). Onzichtbare tekens typ je als <code>\x1D</code> (GS), <code>\t</code> (tab) of <code>\n</code> (nieuwe regel).</p>
         </div>
         <label class="field" id="dec-kv-wrap">
           <span>Sleutel/waarde-teken</span>
