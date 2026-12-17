@@ -8,6 +8,9 @@ static class Program
     static int Main(string[] args)
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        // Testtekst komt als UTF-8 binnen, ook op Windows (daar is de console anders ANSI/OEM).
+        Console.InputEncoding = new UTF8Encoding(false);
+        Console.OutputEncoding = new UTF8Encoding(false);
         var dev = new UsbIpSerialDevice(IPAddress.Loopback, 0);
         var tcp = new TcpOutput(IPAddress.Loopback, 0);
         var ws = new WebSocketOutput(IPAddress.Loopback, 0) { HelloJson = "{\"type\":\"hello\",\"app\":\"test\"}" };

@@ -33,7 +33,7 @@ def recv_exact(s, n):
 class Harness:
     def __init__(self, path):
         cmd = ["dotnet", path] if path.endswith(".dll") else [path]
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", bufsize=1)
         line = self.p.stdout.readline().split()
         assert line[0] == "READY", line
         self.usbip, self.tcp, self.ws = map(int, line[1:4])
