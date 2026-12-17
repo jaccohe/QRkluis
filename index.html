@@ -29,7 +29,7 @@
         <video id="video" playsinline muted></video>
         <div class="scan-frame" aria-hidden="true"></div>
         <div id="scan-placeholder" class="scan-placeholder">
-          <p>Richt je camera op een QR-code.</p>
+          <p>Richt je camera op een QR-code of Data Matrix.</p>
           <button id="btn-start-camera" class="btn primary">Camera starten</button>
         </div>
       </div>
@@ -44,7 +44,7 @@
 
       <div id="scan-result" class="card" hidden>
         <div class="card-head">
-          <span id="scan-result-type" class="chip"></span>
+          <span><span id="scan-result-type" class="chip"></span> <span id="scan-result-format" class="chip"></span></span>
           <span class="muted small">Gescand</span>
         </div>
         <pre id="scan-result-content" class="content"></pre>

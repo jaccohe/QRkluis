@@ -94,15 +94,56 @@
   let stream = null;
   let scanning = false;
   let lastScan = '';
+  let lastFormat = 'qr';
   let detector = null;
+  let detectorHasDataMatrix = false;
 
+  // Ingebouwde scanner (o.a. Chrome op Android) voor QR en Data Matrix.
   if ('BarcodeDetector' in window) {
     try {
       BarcodeDetector.getSupportedFormats().then((formats) => {
-        if (formats.includes('qr_code')) detector = new BarcodeDetector({ formats: ['qr_code'] });
+        const wanted = ['qr_code', 'data_matrix'].filter((f) => formats.includes(f));
+        if (wanted.length) detector = new BarcodeDetector({ formats: wanted });
+        detectorHasDataMatrix = wanted.includes('data_matrix');
       }).catch(() => {});
     } catch (e) { /* geen ondersteuning */ }
   }
+
+  // Reserve voor Data Matrix: ZXing, pas geladen als het nodig is.
+  let zxingPromise = null;
+  let dmReader = null;
+  function loadZxing() {
+    if (!zxingPromise) {
+      zxingPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'vendor/zxing.min.js';
+        s.onload = () => {
+          dmReader = new ZXing.DataMatrixReader();
+          resolve();
+        };
+        s.onerror = () => { zxingPromise = null; reject(new Error('ZXing niet geladen')); };
+        document.head.appendChild(s);
+      });
+    }
+    return zxingPromise;
+  }
+
+  function decodeDataMatrix(img) {
+    if (!dmReader) return null;
+    const { data, width, height } = img;
+    const lum = new Uint8ClampedArray(width * height);
+    for (let i = 0, j = 0; j < lum.length; i += 4, j++) {
+      lum[j] = (data[i] * 299 + data[i + 1] * 587 + data[i + 2] * 114) / 1000;
+    }
+    try {
+      const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(lum, width, height)));
+      return dmReader.decode(bitmap).getText();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  const FORMAT_NAMES = { qr: 'QR-code', datamatrix: 'Data Matrix' };
 
   function showScanError(msg) {
     const el = $('#scan-error');
@@ -146,13 +187,16 @@
     $('#btn-stop-camera').hidden = true;
   }
 
+  // Geeft { value, format } terug, of null als er niets gevonden is.
   async function decodeSource(source, w, h) {
     if (detector) {
       try {
         const codes = await detector.detect(source);
-        if (codes.length) return codes[0].rawValue;
-        return null;
-      } catch (e) { /* val terug op jsQR */ }
+        if (codes.length) {
+          return { value: codes[0].rawValue, format: codes[0].format === 'data_matrix' ? 'datamatrix' : 'qr' };
+        }
+        if (detectorHasDataMatrix) return null;
+      } catch (e) { /* val terug op jsQR en ZXing */ }
     }
     const max = 1000;
     const scale = Math.min(1, max / Math.max(w, h));
@@ -160,8 +204,13 @@
     scanCanvas.height = Math.round(h * scale);
     scanCtx.drawImage(source, 0, 0, scanCanvas.width, scanCanvas.height);
     const img = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
-    const res = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
-    return res ? res.data : null;
+    if (!detector) {
+      const res = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+      if (res) return { value: res.data, format: 'qr' };
+    }
+    try { await loadZxing(); } catch (e) { return null; }
+    const dm = decodeDataMatrix(img);
+    return dm ? { value: dm, format: 'datamatrix' } : null;
   }
 
   let busy = false;
@@ -172,9 +221,9 @@
       lastTick = ts;
       busy = true;
       try {
-        const value = await decodeSource(video, video.videoWidth, video.videoHeight);
-        if (value && scanning) {
-          onScanned(value);
+        const found = await decodeSource(video, video.videoWidth, video.videoHeight);
+        if (found && scanning) {
+          onScanned(found.value, found.format);
           busy = false;
           return;
         }
@@ -184,13 +233,15 @@
     requestAnimationFrame(scanLoop);
   }
 
-  function onScanned(value) {
+  function onScanned(value, format) {
     stopCamera();
     if (navigator.vibrate) navigator.vibrate(60);
     lastScan = value;
+    lastFormat = format || 'qr';
     const kind = QR.detectKind(value);
-    DB.logScan(value, kind).catch(() => {});
+    DB.logScan(value, kind, lastFormat).catch(() => {});
     $('#scan-result-type').textContent = QR.KIND_LABELS[kind];
+    $('#scan-result-format').textContent = FORMAT_NAMES[lastFormat];
     $('#scan-result-content').textContent = value;
     const href = QR.openableHref(value);
     const open = $('#btn-scan-open');
@@ -206,7 +257,7 @@
   $('#btn-scan-copy').addEventListener('click', () => copy(lastScan));
   $('#btn-scan-save').addEventListener('click', async () => {
     if (!lastScan) return;
-    const item = await DB.add({ content: lastScan, kind: QR.detectKind(lastScan), source: 'scanned' });
+    const item = await DB.add({ content: lastScan, kind: QR.detectKind(lastScan), source: 'scanned', format: lastFormat });
     toast('Opgeslagen in je kluis');
     $('#scan-result').hidden = true;
     showTab('vault');
@@ -220,9 +271,9 @@
     showScanError('');
     try {
       const bitmap = await createImageBitmap(file);
-      const value = await decodeSource(bitmap, bitmap.width, bitmap.height);
-      if (value) onScanned(value);
-      else showScanError('Geen QR-code gevonden in deze afbeelding.');
+      const found = await decodeSource(bitmap, bitmap.width, bitmap.height);
+      if (found) onScanned(found.value, found.format);
+      else showScanError('Geen QR-code of Data Matrix gevonden in deze afbeelding.');
     } catch (err) {
       showScanError('Deze afbeelding kon niet worden gelezen.');
     }
@@ -356,6 +407,12 @@
       chip.textContent = QR.KIND_LABELS[h.kind] || 'Tekst';
       const time = document.createElement('span');
       time.className = 'muted small';
+      if (h.format === 'datamatrix') {
+        const fmt = document.createElement('span');
+        fmt.className = 'chip';
+        fmt.textContent = 'Data Matrix';
+        head.append(fmt);
+      }
       time.textContent = dateFmt.format(h.scannedAt) + (saved.has(h.content) ? ' · in kluis' : '');
       head.append(chip, time);
       const content = document.createElement('p');
@@ -365,7 +422,7 @@
       actions.className = 'hist-actions';
       if (!saved.has(h.content)) {
         actions.appendChild(smallBtn('Opslaan in kluis', async () => {
-          const item = await DB.add({ content: h.content, kind: h.kind, source: 'scanned', createdAt: h.scannedAt });
+          const item = await DB.add({ content: h.content, kind: h.kind, source: 'scanned', format: h.format || 'qr', createdAt: h.scannedAt });
           toast('Opgeslagen in je kluis');
           await renderHistory();
           openDetail(item.id);
