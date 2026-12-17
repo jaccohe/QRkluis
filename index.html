@@ -52,6 +52,7 @@
           <button id="btn-scan-save" class="btn primary">Opslaan in kluis</button>
           <a id="btn-scan-open" class="btn ghost" target="_blank" rel="noopener noreferrer" hidden>Openen</a>
           <button id="btn-scan-copy" class="btn ghost">Kopiëren</button>
+          <button id="btn-scan-decode" class="btn ghost">Ontleden</button>
           <button id="btn-scan-again" class="btn ghost">Opnieuw scannen</button>
         </div>
       </div>
@@ -165,6 +166,60 @@
     </button>
   </nav>
 
+  <!-- ONTLEDEN -->
+  <dialog id="decoder" class="sheet">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2>Ontleden</h2>
+        <button type="button" id="btn-dec-close" class="icon-btn" aria-label="Sluiten">✕</button>
+      </div>
+      <div class="field">
+        <div class="row between">
+          <span>Ruwe inhoud</span>
+          <label class="check small"><input id="dec-hex" type="checkbox"> Hex</label>
+        </div>
+        <pre id="dec-raw" class="content raw"></pre>
+        <p class="muted small">Onzichtbare tekens staan in een gekleurd blokje, zoals <span class="ctrl">GS</span>.</p>
+      </div>
+      <div class="dec-options">
+        <label class="field">
+          <span>Splitsen op</span>
+          <select id="dec-sep" class="input"></select>
+        </label>
+        <label class="field" id="dec-custom-wrap" hidden>
+          <span>Eigen scheidingsteken</span>
+          <input id="dec-custom" class="input mono" maxlength="10" placeholder="bijv. ::">
+        </label>
+        <label class="field" id="dec-kv-wrap">
+          <span>Sleutel/waarde-teken</span>
+          <input id="dec-kv" class="input mono" maxlength="5" placeholder="bijv. = of :">
+        </label>
+      </div>
+      <p id="dec-info" class="muted small"></p>
+      <ol id="dec-fields" class="dec-fields"></ol>
+      <div class="card dec-template">
+        <label class="field">
+          <span>Sjabloon</span>
+          <select id="dec-template" class="input"></select>
+        </label>
+        <label class="field">
+          <span>Naam van het sjabloon</span>
+          <input id="dec-tname" class="input" maxlength="60" placeholder="bijv. Pakketlabel magazijn">
+        </label>
+        <label class="field">
+          <span>Alleen als de inhoud begint met (optioneel)</span>
+          <input id="dec-prefix" class="input mono" maxlength="40" placeholder="bijv. PKG|">
+        </label>
+        <p class="muted small">Een sjabloon onthoudt het scheidingsteken en de veldnamen. Codes met dezelfde opbouw worden daarna vanzelf zo ontleed.</p>
+        <div class="row wrap">
+          <button type="button" id="btn-dec-save" class="btn primary">Sjabloon opslaan</button>
+          <button type="button" id="btn-dec-copy" class="btn ghost">Velden kopiëren</button>
+          <button type="button" id="btn-dec-delete" class="btn ghost danger" hidden>Sjabloon verwijderen</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <!-- BEKIJKEN -->
   <dialog id="view" class="sheet">
     <div class="sheet-body">
@@ -184,6 +239,7 @@
         <a id="btn-view-open" class="btn primary" target="_blank" rel="noopener noreferrer" hidden>Openen</a>
         <button type="button" id="btn-view-copy" class="btn ghost">Kopiëren</button>
         <button type="button" id="btn-view-download" class="btn ghost">Download PNG</button>
+        <button type="button" id="btn-view-decode" class="btn ghost">Ontleden</button>
         <button type="button" id="btn-view-edit" class="btn ghost">Bewerken</button>
       </div>
     </div>
@@ -238,6 +294,7 @@
   <script src="js/version.js"></script>
   <script src="js/db.js"></script>
   <script src="js/qr.js"></script>
+  <script src="js/decoder.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

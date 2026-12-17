@@ -1,0 +1,242 @@
+// Decoder: maakt de structuur in de inhoud van een code zichtbaar.
+// Onzichtbare tekens tonen, splitsen op scheidingstekens, sleutel/waarde, GS1 en sjablonen.
+(function () {
+  'use strict';
+
+  // Namen voor stuurtekens, zodat ze zichtbaar worden.
+  const CONTROL_NAMES = {
+    0x00: 'NUL', 0x04: 'EOT', 0x09: 'TAB', 0x0a: 'LF', 0x0d: 'CR',
+    0x1c: 'FS', 0x1d: 'GS', 0x1e: 'RS', 0x1f: 'US', 0x7f: 'DEL',
+  };
+
+  // Tokens voor weergave: { text, ctrl } waarbij ctrl = naam van het stuurteken.
+  function tokens(str) {
+    const out = [];
+    let buf = '';
+    for (const ch of str) {
+      const c = ch.codePointAt(0);
+      if (c < 0x20 || c === 0x7f) {
+        if (buf) { out.push({ text: buf }); buf = ''; }
+        out.push({ text: ch, ctrl: CONTROL_NAMES[c] || ('0x' + c.toString(16).padStart(2, '0').toUpperCase()) });
+        if (c === 0x0a) out.push({ text: '\n' });
+      } else {
+        buf += ch;
+      }
+    }
+    if (buf) out.push({ text: buf });
+    return out;
+  }
+
+  function hex(str) {
+    return Array.from(new TextEncoder().encode(str), (b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+  }
+
+  // Scheidingstekens die we kennen, in volgorde van voorkeur bij gelijke stand.
+  const SEPARATORS = [
+    { id: 'gs', label: 'GS (stuurteken 0x1D)', value: '\x1d' },
+    { id: 'rs', label: 'RS (stuurteken 0x1E)', value: '\x1e' },
+    { id: 'us', label: 'US (stuurteken 0x1F)', value: '\x1f' },
+    { id: 'fs', label: 'FS (stuurteken 0x1C)', value: '\x1c' },
+    { id: 'pipe', label: '| (verticale streep)', value: '|' },
+    { id: 'semi', label: '; (puntkomma)', value: ';' },
+    { id: 'tab', label: 'Tab', value: '\t' },
+    { id: 'nl', label: 'Nieuwe regel', value: '\n' },
+    { id: 'comma', label: ', (komma)', value: ',' },
+    { id: 'caret', label: '^ (dakje)', value: '^' },
+    { id: 'tilde', label: '~ (tilde)', value: '~' },
+    { id: 'hash', label: '# (hekje)', value: '#' },
+    { id: 'star', label: '* (sterretje)', value: '*' },
+    { id: 'slash', label: '/ (schuine streep)', value: '/' },
+    { id: 'dash', label: '- (streepje)', value: '-' },
+    { id: 'space', label: 'Spatie', value: ' ' },
+  ];
+
+  function count(str, sep) {
+    if (!sep) return 0;
+    return str.split(sep).length - 1;
+  }
+
+  // Raadt het meest waarschijnlijke scheidingsteken. Stuurtekens en | ; tab winnen
+  // bij een gelijke stand; '/', '-' en spatie tellen alleen als er niets beters is.
+  function detectSeparator(str) {
+    const text = str.replace(/\r\n/g, '\n').replace(/\n+$/, '');
+    if (/^(https?:\/\/|www\.)/i.test(text)) return null;
+    const weak = new Set(['slash', 'dash', 'space']);
+    let best = null;
+    let bestN = 0;
+    for (const s of SEPARATORS) {
+      const n = count(text, s.value);
+      if (n === 0) continue;
+      if (weak.has(s.id) && best) continue;
+      if (n > bestN || (best && weak.has(best.id) && !weak.has(s.id))) {
+        best = s;
+        bestN = n;
+      }
+    }
+    return best;
+  }
+
+  // Splitst in velden; met kv ook in sleutel en waarde (bij het eerste kv-teken).
+  function split(str, sep, kv) {
+    const text = sep === '\n' ? str.replace(/\r\n/g, '\n') : str;
+    const parts = sep ? text.split(sep) : [text];
+    return parts.map((value, i) => {
+      if (kv && value.includes(kv)) {
+        const at = value.indexOf(kv);
+        return { index: i, key: value.slice(0, at).trim(), value: value.slice(at + kv.length) };
+      }
+      return { index: i, key: '', value };
+    });
+  }
+
+  // ---------- GS1 (Application Identifiers) ----------
+
+  // [AI, naam, vaste lengte of null, maximale lengte, soort]
+  const AI_LIST = [
+    ['00', 'SSCC (verzendeenheid)', 18],
+    ['01', 'GTIN (artikelnummer)', 14],
+    ['02', 'GTIN van de inhoud', 14],
+    ['10', 'Batch / lot', null, 20],
+    ['11', 'Productiedatum', 6, 6, 'date'],
+    ['12', 'Vervaldatum betaling', 6, 6, 'date'],
+    ['13', 'Verpakdatum', 6, 6, 'date'],
+    ['15', 'Tenminste houdbaar tot', 6, 6, 'date'],
+    ['16', 'Verkopen voor', 6, 6, 'date'],
+    ['17', 'Vervaldatum', 6, 6, 'date'],
+    ['20', 'Variant', 2],
+    ['21', 'Serienummer', null, 20],
+    ['22', 'Consumentenvariant', null, 20],
+    ['235', 'Serienummer derde partij', null, 28],
+    ['240', 'Extra productcode', null, 30],
+    ['241', 'Artikelnummer klant', null, 30],
+    ['242', 'Maatwerk-variant', null, 6],
+    ['250', 'Tweede serienummer', null, 30],
+    ['251', 'Bronentiteit', null, 30],
+    ['253', 'GDTI (documenttype)', null, 30],
+    ['254', 'GLN-extensie', null, 20],
+    ['30', 'Aantal (variabel)', null, 8],
+    ['37', 'Aantal handelseenheden', null, 8],
+    ['400', 'Ordernummer klant', null, 30],
+    ['401', 'GINC (zendingnummer)', null, 30],
+    ['402', 'GSIN (verzendnummer)', 17],
+    ['403', 'Routecode', null, 30],
+    ['410', 'GLN afleveradres', 13],
+    ['411', 'GLN factuuradres', 13],
+    ['412', 'GLN leverancier', 13],
+    ['413', 'GLN eindbestemming', 13],
+    ['414', 'GLN locatie', 13],
+    ['415', 'GLN factuurpartij', 13],
+    ['416', 'GLN productielocatie', 13],
+    ['420', 'Postcode aflevering', null, 20],
+    ['421', 'Postcode met landcode', null, 12],
+    ['422', 'Land van herkomst', 3],
+    ['7003', 'Vervaldatum en -tijd', 10],
+    ['8003', 'GRAI (herbruikbaar middel)', null, 30],
+    ['8004', 'GIAI (bedrijfsmiddel)', null, 30],
+    ['8008', 'Productiedatum en -tijd', null, 12],
+    ['8020', 'Betalingsreferentie', null, 25],
+    ['90', 'Intern (afgesproken)', null, 30],
+  ];
+  for (let n = 91; n <= 99; n++) AI_LIST.push([String(n), 'Bedrijfsintern ' + n, null, 90]);
+  // Maten en gewichten: 4-cijferige AI's met het aantal decimalen als laatste cijfer.
+  const MEASURES = {
+    '310': 'Nettogewicht (kg)', '311': 'Lengte (m)', '312': 'Breedte (m)', '313': 'Hoogte (m)',
+    '314': 'Oppervlakte (m²)', '315': 'Nettovolume (l)', '316': 'Nettovolume (m³)',
+    '330': 'Brutogewicht (kg)', '331': 'Lengte logistiek (m)', '332': 'Breedte logistiek (m)',
+    '333': 'Hoogte logistiek (m)', '335': 'Brutovolume (l)', '336': 'Brutovolume (m³)',
+  };
+  for (const [base, name] of Object.entries(MEASURES)) {
+    for (let d = 0; d <= 5; d++) AI_LIST.push([base + d, name, 6, 6, 'dec' + d]);
+  }
+  const AIS = new Map(AI_LIST.map(([ai, name, fixed, max, type]) => [ai, { ai, name, fixed, max: max || fixed, type }]));
+
+  function findAi(str, pos) {
+    for (const len of [2, 3, 4]) {
+      const ai = AIS.get(str.substr(pos, len));
+      if (ai) return ai;
+    }
+    return null;
+  }
+
+  function formatGs1(ai, value) {
+    if (ai.type === 'date' && /^\d{6}$/.test(value)) {
+      const [yy, mm, dd] = [value.slice(0, 2), value.slice(2, 4), value.slice(4, 6)];
+      return (dd === '00' ? 'eind ' : dd + '-') + mm + '-20' + yy;
+    }
+    if (ai.type && ai.type.startsWith('dec') && /^\d+$/.test(value)) {
+      const d = Number(ai.type.slice(3));
+      const num = Number(value) / Math.pow(10, d);
+      return num.toLocaleString('nl-NL', { minimumFractionDigits: d, maximumFractionDigits: d });
+    }
+    return '';
+  }
+
+  // Probeert de inhoud als GS1 te lezen. Geeft velden terug of null.
+  function parseGs1(raw) {
+    let str = raw.trim();
+    if (/^\]d2|^\]Q3|^\]C1|^\]e0/.test(str)) str = str.slice(3);
+    if (str.startsWith('\x1d')) str = str.slice(1);
+
+    // Variant met haakjes: (01)12345678901231(10)ABC
+    if (str.startsWith('(')) {
+      const re = /\((\d{2,4})\)([^(]*)/g;
+      const out = [];
+      let m;
+      let used = 0;
+      while ((m = re.exec(str))) {
+        const ai = AIS.get(m[1]);
+        if (!ai) return null;
+        out.push(gs1Field(ai, m[2]));
+        used += m[0].length;
+      }
+      return out.length && used === str.length ? out : null;
+    }
+
+    if (!/^\d{2}/.test(str)) return null;
+    const out = [];
+    let pos = 0;
+    while (pos < str.length) {
+      const ai = findAi(str, pos);
+      if (!ai) return null;
+      pos += ai.ai.length;
+      let value;
+      if (ai.fixed) {
+        value = str.substr(pos, ai.fixed);
+        if (value.length !== ai.fixed) return null;
+        pos += ai.fixed;
+        if (str[pos] === '\x1d') pos++;
+      } else {
+        const end = str.indexOf('\x1d', pos);
+        const stop = end === -1 ? str.length : end;
+        value = str.slice(pos, stop);
+        if (value.length > ai.max) return null;
+        pos = end === -1 ? str.length : end + 1;
+      }
+      out.push(gs1Field(ai, value));
+    }
+    // Eén los numeriek veld is waarschijnlijk geen GS1.
+    if (out.length < 2 && !raw.includes('\x1d') && !/^\]/.test(raw) && !raw.startsWith('(')) return null;
+    return out;
+  }
+
+  function gs1Field(ai, value) {
+    return { index: 0, key: '(' + ai.ai + ') ' + ai.name, value, note: formatGs1(ai, value) };
+  }
+
+  // ---------- Sjablonen ----------
+
+  // Past een sjabloon bij deze inhoud? Zelfde scheidingsteken en aantal velden, en het voorvoegsel klopt.
+  function matchesTemplate(t, content) {
+    if (t.mode === 'gs1') return !!parseGs1(content);
+    if (t.prefix && !content.startsWith(t.prefix)) return false;
+    if (!t.separator || !content.includes(t.separator)) return false;
+    return split(content, t.separator, t.kv).length === (t.fieldNames || []).length;
+  }
+
+  function findTemplate(templates, content) {
+    return templates.find((t) => t.prefix && matchesTemplate(t, content)) ||
+      templates.find((t) => !t.prefix && matchesTemplate(t, content)) || null;
+  }
+
+  window.Decoder = { tokens, hex, SEPARATORS, detectSeparator, split, parseGs1, matchesTemplate, findTemplate };
+})();

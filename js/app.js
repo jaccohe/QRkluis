@@ -253,6 +253,7 @@
   $('#btn-stop-camera').addEventListener('click', stopCamera);
   $('#btn-scan-again').addEventListener('click', startCamera);
   $('#btn-scan-copy').addEventListener('click', () => copy(lastScan));
+  $('#btn-scan-decode').addEventListener('click', () => lastScan && openDecoder(lastScan));
   $('#btn-scan-save').addEventListener('click', async () => {
     if (!lastScan) return;
     const item = await DB.add({ content: lastScan, kind: QR.detectKind(lastScan), source: 'scanned', format: lastFormat });
@@ -439,6 +440,7 @@
         actions.appendChild(a);
       }
       actions.appendChild(smallBtn('Kopiëren', () => copy(h.content)));
+      actions.appendChild(smallBtn('Ontleden', () => openDecoder(h.content)));
       actions.appendChild(smallBtn('Verwijderen', async () => {
         await DB.removeHistory(h.id);
         renderHistory();
@@ -455,6 +457,213 @@
     toast('Geschiedenis gewist');
     renderHistory();
   });
+
+  // ---------- Ontleden ----------
+
+  const decDialog = $('#decoder');
+  const dec = { content: '', templates: [], template: null };
+
+  // Zet stuurtekens om in zichtbare blokjes.
+  function renderTokens(el, str) {
+    el.textContent = '';
+    for (const t of Decoder.tokens(str)) {
+      if (t.ctrl) {
+        const span = document.createElement('span');
+        span.className = 'ctrl';
+        span.textContent = t.ctrl;
+        span.title = 'Stuurteken ' + t.ctrl;
+        el.appendChild(span);
+      } else {
+        el.appendChild(document.createTextNode(t.text));
+      }
+    }
+  }
+
+  function fillSeparatorSelect(gs1Ok) {
+    const sel = $('#dec-sep');
+    sel.textContent = '';
+    const detected = Decoder.detectSeparator(dec.content);
+    sel.add(new Option('Automatisch' + (detected ? ': ' + detected.label : ' (niets gevonden)'), 'auto'));
+    if (gs1Ok) sel.add(new Option('GS1 (productcodes, Data Matrix-labels)', 'gs1'));
+    sel.add(new Option('Niet splitsen', 'none'));
+    for (const s of Decoder.SEPARATORS) {
+      const n = dec.content.split(s.value).length - 1;
+      sel.add(new Option(s.label + (n ? ' · ' + n + '×' : ''), s.id));
+    }
+    sel.add(new Option('Eigen teken…', 'custom'));
+  }
+
+  function currentSeparator() {
+    const v = $('#dec-sep').value;
+    if (v === 'auto') { const d = Decoder.detectSeparator(dec.content); return d ? d.value : ''; }
+    if (v === 'custom') return $('#dec-custom').value;
+    if (v === 'none' || v === 'gs1') return '';
+    const s = Decoder.SEPARATORS.find((x) => x.id === v);
+    return s ? s.value : '';
+  }
+
+  function currentNames() {
+    return Array.from(document.querySelectorAll('#dec-fields .dec-name'), (i) => i.value.trim());
+  }
+
+  function renderDecoder(names) {
+    const raw = $('#dec-raw');
+    if ($('#dec-hex').checked) raw.textContent = Decoder.hex(dec.content);
+    else renderTokens(raw, dec.content);
+
+    const mode = $('#dec-sep').value;
+    $('#dec-custom-wrap').hidden = mode !== 'custom';
+    $('#dec-kv-wrap').hidden = mode === 'gs1';
+    const keepNames = names || currentNames();
+
+    let fields;
+    if (mode === 'gs1') {
+      fields = Decoder.parseGs1(dec.content) || [];
+      $('#dec-info').textContent = fields.length + ' GS1-velden herkend.';
+    } else {
+      const sep = currentSeparator();
+      fields = Decoder.split(dec.content, sep, $('#dec-kv').value);
+      $('#dec-info').textContent = sep
+        ? fields.length + ' velden, gesplitst op ' + describeSep(sep) + '.'
+        : 'Niet gesplitst. Kies een scheidingsteken.';
+    }
+    dec.fields = fields;
+
+    const list = $('#dec-fields');
+    list.textContent = '';
+    fields.forEach((f, i) => {
+      const li = document.createElement('li');
+      li.className = 'dec-field';
+      const num = document.createElement('span');
+      num.className = 'dec-num';
+      num.textContent = i + 1;
+      const name = document.createElement('input');
+      name.className = 'input dec-name';
+      name.placeholder = f.key || 'Veld ' + (i + 1);
+      name.setAttribute('aria-label', 'Naam van veld ' + (i + 1));
+      if (mode === 'gs1') { name.value = f.key; name.disabled = true; } else { name.value = keepNames[i] || ''; }
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'btn ghost dec-copy';
+      copyBtn.textContent = 'Kopieer';
+      copyBtn.addEventListener('click', () => copy(f.value));
+      const value = document.createElement('div');
+      value.className = 'dec-value' + (f.value ? '' : ' empty');
+      if (f.value) renderTokens(value, f.value); else value.textContent = '(leeg)';
+      li.append(num, name, copyBtn, value);
+      if (f.note) {
+        const note = document.createElement('div');
+        note.className = 'dec-note';
+        note.textContent = f.note;
+        li.appendChild(note);
+      }
+      list.appendChild(li);
+    });
+  }
+
+  function describeSep(sep) {
+    const known = Decoder.SEPARATORS.find((s) => s.value === sep);
+    return known ? known.label : '"' + sep + '"';
+  }
+
+  function fillTemplateSelect() {
+    const sel = $('#dec-template');
+    sel.textContent = '';
+    sel.add(new Option('Geen (nieuw sjabloon)', ''));
+    for (const t of dec.templates) {
+      const fits = Decoder.matchesTemplate(t, dec.content);
+      sel.add(new Option(t.name + (fits ? ' ✓ past' : ''), t.id));
+    }
+    sel.value = dec.template ? dec.template.id : '';
+    $('#btn-dec-delete').hidden = !dec.template;
+    $('#dec-tname').value = dec.template ? dec.template.name : '';
+    $('#dec-prefix').value = dec.template ? (dec.template.prefix || '') : '';
+  }
+
+  function applyTemplate(t) {
+    dec.template = t;
+    if (t && t.mode === 'gs1') {
+      $('#dec-sep').value = 'gs1';
+      $('#dec-kv').value = '';
+      renderDecoder([]);
+    } else if (t) {
+      const known = Decoder.SEPARATORS.find((s) => s.value === t.separator);
+      $('#dec-sep').value = known ? known.id : 'custom';
+      $('#dec-custom').value = known ? '' : t.separator;
+      $('#dec-kv').value = t.kv || '';
+      renderDecoder(t.fieldNames || []);
+    }
+    fillTemplateSelect();
+  }
+
+  async function openDecoder(content) {
+    dec.content = content || '';
+    dec.templates = await DB.templates();
+    const gs1 = Decoder.parseGs1(dec.content);
+    fillSeparatorSelect(!!gs1);
+    $('#dec-custom').value = '';
+    $('#dec-kv').value = '';
+    $('#dec-hex').checked = false;
+    const t = Decoder.findTemplate(dec.templates, dec.content);
+    if (t) {
+      applyTemplate(t);
+    } else {
+      dec.template = null;
+      $('#dec-sep').value = gs1 ? 'gs1' : 'auto';
+      renderDecoder([]);
+      fillTemplateSelect();
+    }
+    stopCamera();
+    if (!decDialog.open) decDialog.showModal();
+  }
+
+  $('#dec-sep').addEventListener('change', () => renderDecoder());
+  $('#dec-custom').addEventListener('input', () => renderDecoder());
+  $('#dec-kv').addEventListener('input', () => renderDecoder());
+  $('#dec-hex').addEventListener('change', () => renderDecoder());
+  $('#dec-template').addEventListener('change', () => {
+    const t = dec.templates.find((x) => x.id === $('#dec-template').value) || null;
+    if (t) applyTemplate(t); else { dec.template = null; fillTemplateSelect(); }
+  });
+
+  $('#btn-dec-save').addEventListener('click', async () => {
+    const mode = $('#dec-sep').value;
+    const sep = currentSeparator();
+    if (mode !== 'gs1' && !sep) { toast('Kies eerst een scheidingsteken'); return; }
+    const name = $('#dec-tname').value.trim() || (dec.template ? dec.template.name : 'Sjabloon ' + (dec.templates.length + 1));
+    const saved = await DB.saveTemplate({
+      id: dec.template ? dec.template.id : undefined,
+      name,
+      mode: mode === 'gs1' ? 'gs1' : 'split',
+      separator: mode === 'gs1' ? '' : sep,
+      kv: mode === 'gs1' ? '' : $('#dec-kv').value,
+      prefix: $('#dec-prefix').value,
+      fieldNames: mode === 'gs1' ? [] : currentNames(),
+    });
+    dec.templates = await DB.templates();
+    dec.template = saved;
+    fillTemplateSelect();
+    toast('Sjabloon "' + saved.name + '" opgeslagen');
+  });
+
+  $('#btn-dec-delete').addEventListener('click', async () => {
+    if (!dec.template || !confirm('Sjabloon "' + dec.template.name + '" verwijderen?')) return;
+    await DB.removeTemplate(dec.template.id);
+    dec.templates = await DB.templates();
+    dec.template = null;
+    fillTemplateSelect();
+    toast('Sjabloon verwijderd');
+  });
+
+  $('#btn-dec-copy').addEventListener('click', () => {
+    const names = currentNames();
+    const lines = (dec.fields || []).map((f, i) => (names[i] || f.key || 'Veld ' + (i + 1)) + ': ' + f.value);
+    copy(lines.join('\n'));
+  });
+
+  $('#btn-dec-close').addEventListener('click', () => decDialog.close());
+  decDialog.addEventListener('click', (e) => { if (e.target === decDialog) decDialog.close(); });
+  decDialog.addEventListener('close', afterDialogClose);
 
   // ---------- Detail / bewerken ----------
 
@@ -541,6 +750,7 @@
     renderVault();
     if (currentTab === 'scan') renderFavorites();
   });
+  $('#btn-view-decode').addEventListener('click', () => viewItem && openDecoder(viewItem.content));
   $('#btn-view-edit').addEventListener('click', () => {
     if (!viewItem) return;
     const id = viewItem.id;
@@ -551,7 +761,7 @@
   // Camera weer aanzetten als er geen venster meer open is.
   function afterDialogClose() {
     setTimeout(() => {
-      if (dialog.open || viewDialog.open) return;
+      if (dialog.open || viewDialog.open || decDialog.open) return;
       if (currentTab === 'scan') { renderFavorites(); autoStartCamera(); }
     }, 0);
   }
@@ -730,7 +940,8 @@
 
   $('#btn-export').addEventListener('click', async () => {
     const items = await DB.all();
-    const blob = new Blob([JSON.stringify({ app: 'qrkluis', version: 1, exportedAt: new Date().toISOString(), items }, null, 2)],
+    const templates = await DB.templates();
+    const blob = new Blob([JSON.stringify({ app: 'qrkluis', version: 2, exportedAt: new Date().toISOString(), items, templates }, null, 2)],
       { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -758,10 +969,24 @@
         kind: QR.detectKind(i.content),
         source: i.source === 'created' ? 'created' : 'scanned',
         favorite: !!i.favorite,
+        format: i.format === 'datamatrix' ? 'datamatrix' : 'qr',
         createdAt: Number(i.createdAt) || now,
         updatedAt: Number(i.updatedAt) || now,
       }));
       const n = await DB.importMany(items);
+      if (data && Array.isArray(data.templates)) {
+        const templates = data.templates.filter((t) => t && typeof t.name === 'string').map((t) => ({
+          id: typeof t.id === 'string' && t.id ? t.id : String(Math.random()).slice(2),
+          name: t.name,
+          mode: t.mode === 'gs1' ? 'gs1' : 'split',
+          separator: String(t.separator || ''),
+          kv: String(t.kv || ''),
+          prefix: String(t.prefix || ''),
+          fieldNames: Array.isArray(t.fieldNames) ? t.fieldNames.map(String) : [],
+          updatedAt: Number(t.updatedAt) || now,
+        }));
+        await DB.importTemplates(templates);
+      }
       toast(n + ' QR-code' + (n === 1 ? '' : 's') + ' geïmporteerd');
       renderVault();
     } catch (err) {
