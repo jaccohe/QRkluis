@@ -373,3 +373,16 @@ textarea.input { resize: vertical; }
 .tpl-field { display: grid; grid-template-columns: 22px 1fr 1fr auto; gap: 6px; align-items: center; }
 .tpl-field .input { min-height: 38px; padding: 6px 8px; font-weight: 400; }
 .tpl-field .icon-btn { width: 34px; height: 34px; font-size: 1rem; }
+
+/* Meerdere scheidingstekens */
+.dec-options .field#dec-multi-wrap { grid-column: 1 / -1; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-toggle {
+  font: inherit; font-size: 0.82rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+}
+.chip-toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.dec-after { grid-column: 2 / 3; font-size: 0.78rem; color: var(--muted); }
+.tpl-field-sep { grid-column: 2 / 4; display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+.tpl-field-sep select { min-height: 32px; padding: 2px 8px; font-size: 0.85rem; width: auto; flex: 1; }
+.tpl-field:last-child .tpl-field-sep { display: none; }

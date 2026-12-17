@@ -206,6 +206,7 @@
       </label>
       <div class="field">
         <span>Velden</span>
+        <p class="muted small">Elk veld kan een eigen scheidingsteken hebben naar het volgende veld. "Standaard" gebruikt het teken hierboven.</p>
         <ol id="tpl-fields" class="tpl-fields"></ol>
         <button type="button" id="btn-tpl-addfield" class="btn ghost small">+ Veld toevoegen</button>
       </div>
@@ -261,6 +262,11 @@
           <span>Eigen scheidingsteken</span>
           <input id="dec-custom" class="input mono" maxlength="10" placeholder="bijv. ::">
         </label>
+        <div class="field" id="dec-multi-wrap" hidden>
+          <span>Splitsen op al deze tekens</span>
+          <div id="dec-multi" class="chips"></div>
+          <input id="dec-multi-custom" class="input mono" maxlength="10" placeholder="Extra eigen teken (optioneel)">
+        </div>
         <label class="field" id="dec-kv-wrap">
           <span>Sleutel/waarde-teken</span>
           <input id="dec-kv" class="input mono" maxlength="5" placeholder="bijv. = of :">
