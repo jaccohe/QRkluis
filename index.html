@@ -54,6 +54,7 @@
           <a id="btn-scan-open" class="btn ghost" target="_blank" rel="noopener noreferrer" hidden>Openen</a>
           <button id="btn-scan-copy" class="btn ghost">Kopiëren</button>
           <button id="btn-scan-import-tpl" class="btn primary" hidden>Sjabloon importeren</button>
+          <button id="btn-scan-fill" class="btn primary" hidden>Gegevens aanpassen</button>
           <button id="btn-scan-decode" class="btn ghost">Ontleden</button>
           <button id="btn-scan-again" class="btn ghost">Opnieuw scannen</button>
         </div>
@@ -311,8 +312,29 @@
         <div class="row wrap">
           <button type="button" id="btn-dec-save" class="btn primary">Sjabloon opslaan</button>
           <button type="button" id="btn-dec-copy" class="btn ghost">Velden kopiëren</button>
+          <button type="button" id="btn-dec-fill" class="btn ghost" hidden>Gegevens aanpassen</button>
           <button type="button" id="btn-dec-delete" class="btn ghost danger" hidden>Sjabloon verwijderen</button>
         </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- GEGEVENS AANPASSEN (volgens sjabloon) -->
+  <dialog id="fill" class="sheet">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2 id="fill-title">Gegevens aanpassen</h2>
+        <button type="button" id="btn-fill-close" class="icon-btn" aria-label="Sluiten">✕</button>
+      </div>
+      <p id="fill-sub" class="muted small"></p>
+      <form id="fill-form" class="fill-form" autocomplete="off"></form>
+      <div id="fill-qr" class="qr-box"></div>
+      <p id="fill-changed" class="muted small"></p>
+      <div class="row wrap">
+        <button type="button" id="btn-fill-save" class="btn primary">Opslaan</button>
+        <button type="button" id="btn-fill-new" class="btn ghost">Opslaan als nieuwe code</button>
+        <button type="button" id="btn-fill-copy" class="btn ghost">Kopieer inhoud</button>
+        <button type="button" id="btn-fill-reset" class="btn ghost">Herstel</button>
       </div>
     </div>
   </dialog>
@@ -338,6 +360,7 @@
         <button type="button" id="btn-view-copy" class="btn ghost">Kopiëren</button>
         <button type="button" id="btn-view-download" class="btn ghost">Download PNG</button>
         <button type="button" id="btn-view-import-tpl" class="btn ghost" hidden>Sjabloon importeren</button>
+        <button type="button" id="btn-view-fill" class="btn primary" hidden>Gegevens aanpassen</button>
         <button type="button" id="btn-view-decode" class="btn ghost">Ontleden</button>
         <button type="button" id="btn-view-edit" class="btn ghost">Bewerken</button>
       </div>

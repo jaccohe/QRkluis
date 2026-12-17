@@ -264,6 +264,7 @@
     $('#scan-result-type').textContent = QR.KIND_LABELS[kind];
     $('#scan-result-format').textContent = FORMAT_NAMES[lastFormat];
     $('#btn-scan-import-tpl').hidden = !Decoder.isTemplateCode(value);
+    $('#btn-scan-fill').hidden = !fillTemplateFor(value);
     showContent($('#scan-result-content'), $('#btn-scan-more'), value);
     const href = QR.openableHref(value);
     const open = $('#btn-scan-open');
@@ -278,6 +279,7 @@
   $('#btn-scan-again').addEventListener('click', startCamera);
   $('#btn-scan-copy').addEventListener('click', () => copy(lastScan));
   $('#btn-scan-decode').addEventListener('click', () => lastScan && openDecoder(lastScan));
+  $('#btn-scan-fill').addEventListener('click', () => lastScan && openFill(lastScan, { format: lastFormat }));
   $('#btn-scan-import-tpl').addEventListener('click', () => lastScan && importTemplateCode(lastScan));
   $('#btn-scan-save').addEventListener('click', async () => {
     if (!lastScan) return;
@@ -790,6 +792,7 @@
     }
     sel.value = dec.template ? dec.template.id : '';
     $('#btn-dec-delete').hidden = !dec.template;
+    $('#btn-dec-fill').hidden = !(dec.template && dec.template.mode !== 'gs1' && templateValues(dec.template, dec.content));
     $('#dec-tname').value = dec.template ? dec.template.name : '';
     $('#dec-prefix').value = dec.template ? (dec.template.prefix || '') : '';
   }
@@ -902,6 +905,15 @@
     toast('Sjabloon "' + saved.name + '" opgeslagen');
   });
 
+  $('#btn-dec-fill').addEventListener('click', () => {
+    if (!dec.template) return;
+    const t = dec.template;
+    const content = dec.content;
+    const fromView = viewItem && viewItem.content === content ? viewItem : null;
+    decDialog.close();
+    openFill(content, { template: t, item: fromView, format: fromView ? fromView.format : lastFormat });
+  });
+
   $('#btn-dec-delete').addEventListener('click', async () => {
     if (!dec.template || !confirm('Sjabloon "' + dec.template.name + '" verwijderen?')) return;
     await DB.removeTemplate(dec.template.id);
@@ -973,6 +985,7 @@
     $('#view-meta').textContent = $('#detail-meta').textContent = metaText(item);
     setFavButton(item.favorite);
     $('#btn-view-import-tpl').hidden = !Decoder.isTemplateCode(item.content);
+    $('#btn-view-fill').hidden = !fillTemplateFor(item.content);
     const href = QR.openableHref(item.content);
     const open = $('#btn-view-open');
     open.hidden = !href;
@@ -1009,6 +1022,12 @@
     if (currentTab === 'scan') renderFavorites();
   });
   $('#btn-view-decode').addEventListener('click', () => viewItem && openDecoder(viewItem.content));
+  $('#btn-view-fill').addEventListener('click', () => {
+    if (!viewItem) return;
+    const item = viewItem;
+    viewDialog.close();
+    openFill(item.content, { item, format: item.format });
+  });
   $('#btn-view-import-tpl').addEventListener('click', () => viewItem && importTemplateCode(viewItem.content));
   $('#btn-view-edit').addEventListener('click', () => {
     if (!viewItem) return;
@@ -1020,7 +1039,7 @@
   // Camera weer aanzetten als er geen venster meer open is.
   function afterDialogClose() {
     setTimeout(() => {
-      if ([dialog, viewDialog, decDialog, $('#tpl-editor'), $('#tpl-qr')].some((d) => d.open)) return;
+      if ([dialog, viewDialog, decDialog, $('#tpl-editor'), $('#tpl-qr'), $('#fill')].some((d) => d.open)) return;
       if (currentTab === 'scan') { renderFavorites(); autoStartCamera(); }
     }, 0);
   }
@@ -1284,11 +1303,152 @@
   function useTemplate(id) {
     $('#create-kind').value = 'tpl:' + id;
     renderCreateFields();
-  loadTemplates();
     $('#create-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
     const first = $('#create-fields input');
     if (first) first.focus();
   }
+
+  // ----- Gegevens aanpassen volgens een sjabloon -----
+  // Alleen de velden, in groepen; de instellingen van het sjabloon blijven buiten beeld.
+
+  const fillDialog = $('#fill');
+  const fill = { template: null, item: null, format: 'qr', original: [], payload: '' };
+
+  // Waarden van de velden, of null als de inhoud niet op het sjabloon past.
+  function templateValues(t, content) {
+    if (!t || t.mode === 'gs1' || Decoder.isTemplateCode(content)) return null;
+    const f = Decoder.splitTemplate(content, t) || (t.terminator && Decoder.splitTemplate(content, { ...t, terminator: '' }));
+    return f ? f.map((x) => x.value) : null;
+  }
+
+  function fillTemplateFor(content) {
+    const t = Decoder.findTemplate(allTemplates.filter((x) => x.mode !== 'gs1'), content);
+    return t && templateValues(t, content) ? t : null;
+  }
+
+  // Velden in groepen: een nieuwe groep begint na elk teken dat niet de hoofdscheiding is.
+  function templateGroups(t) {
+    const n = (t.fieldNames || []).length;
+    const seps = [];
+    for (let i = 0; i < n - 1; i++) seps.push(Decoder.sepAt(t, i));
+    const ranking = separatorRanking(seps.map((after) => ({ after })));
+    const groups = [{ fields: [], sep: '' }];
+    for (let i = 0; i < n; i++) {
+      groups[groups.length - 1].fields.push(i);
+      const rank = i < n - 1 ? ranking.indexOf(seps[i]) : -1;
+      if (rank > 0) groups.push({ fields: [], sep: seps[i], rank });
+    }
+    return groups;
+  }
+
+  async function openFill(content, opts) {
+    const t = (opts && opts.template) || fillTemplateFor(content);
+    const values = t && templateValues(t, content);
+    if (!values) { toast('Deze code past niet op een sjabloon'); return; }
+    fill.template = t;
+    fill.item = (opts && opts.item) || null;
+    fill.format = (opts && opts.format) || 'qr';
+    fill.original = values;
+    await QR.ready(fill.format);
+    $('#fill-title').textContent = 'Gegevens aanpassen';
+    $('#fill-sub').textContent = 'Sjabloon "' + t.name + '"' + (fill.item ? ' · ' + (fill.item.title || QR.summary(fill.item.content)) : '');
+    $('#btn-fill-save').hidden = !fill.item;
+    $('#btn-fill-new').classList.toggle('primary', !fill.item);
+    $('#btn-fill-new').classList.toggle('ghost', !!fill.item);
+    renderFillForm(values);
+    stopCamera();
+    if (!fillDialog.open) fillDialog.showModal();
+  }
+
+  function renderFillForm(values) {
+    const t = fill.template;
+    const form = $('#fill-form');
+    form.textContent = '';
+    const groups = templateGroups(t);
+    groups.forEach((g, gi) => {
+      if (g.sep) {
+        const div = document.createElement('div');
+        div.className = 'dec-divider sc-' + (g.rank % 4);
+        const label = document.createElement('span');
+        label.textContent = describeSep(g.sep);
+        div.appendChild(label);
+        form.appendChild(div);
+      }
+      const box = document.createElement('fieldset');
+      box.className = 'fill-group' + (groups.length > 1 && gi % 2 ? ' grp-alt' : '');
+      if (groups.length > 1) {
+        const legend = document.createElement('legend');
+        legend.textContent = 'Groep ' + (gi + 1);
+        box.appendChild(legend);
+      }
+      for (const i of g.fields) {
+        const label = document.createElement('label');
+        label.className = 'field';
+        const span = document.createElement('span');
+        span.textContent = (t.fieldNames || [])[i] || 'Veld ' + (i + 1);
+        const input = document.createElement('input');
+        input.className = 'input';
+        input.name = 'f' + i;
+        input.value = values[i] || '';
+        label.append(span, input);
+        box.appendChild(label);
+      }
+      form.appendChild(box);
+    });
+    updateFill();
+  }
+
+  function fillValues() {
+    return (fill.template.fieldNames || []).map((n, i) => {
+      const el = $('#fill-form').querySelector('[name="f' + i + '"]');
+      return el ? el.value : '';
+    });
+  }
+
+  function updateFill() {
+    const values = fillValues();
+    fill.payload = Decoder.buildFromTemplate(fill.template, values);
+    const ok = renderQrInto($('#fill-qr'), fill.payload, 'M', fill.format);
+    const changed = values.filter((v, i) => v !== (fill.original[i] || '')).length;
+    $('#fill-form').querySelectorAll('input').forEach((el, i) => el.classList.toggle('changed', el.value !== (fill.original[i] || '')));
+    $('#fill-changed').textContent = changed ? changed + (changed === 1 ? ' veld' : ' velden') + ' aangepast.' : 'Nog niets aangepast.';
+    $('#btn-fill-save').disabled = !ok || !changed;
+    $('#btn-fill-new').disabled = !ok;
+    // Een scheidingsteken in een waarde zou de opbouw breken.
+    const used = new Set([fill.template.separator, ...(fill.template.separators || []), fill.template.terminator].filter(Boolean));
+    const bad = values.some((v) => Array.from(used).some((s) => v.includes(s)));
+    if (bad) $('#fill-changed').textContent = '⚠ Een waarde bevat een scheidingsteken of het eindteken. Daardoor klopt de opbouw van de code niet meer.';
+  }
+
+  $('#fill-form').addEventListener('input', updateFill);
+  $('#fill-form').addEventListener('submit', (e) => e.preventDefault());
+  $('#btn-fill-close').addEventListener('click', () => fillDialog.close());
+  fillDialog.addEventListener('close', afterDialogClose);
+  $('#btn-fill-reset').addEventListener('click', () => renderFillForm(fill.original));
+  $('#btn-fill-copy').addEventListener('click', () => fill.payload && copy(fill.payload));
+  $('#btn-fill-save').addEventListener('click', async () => {
+    if (!fill.item || !fill.payload) return;
+    const item = await DB.update(fill.item.id, { content: fill.payload, kind: QR.detectKind(fill.payload) });
+    fillDialog.close();
+    toast('Wijzigingen opgeslagen');
+    renderVault();
+    openView(item.id);
+  });
+  $('#btn-fill-new').addEventListener('click', async () => {
+    if (!fill.payload) return;
+    const v = fillValues();
+    const item = await DB.add({
+      content: fill.payload,
+      kind: QR.detectKind(fill.payload),
+      source: 'created',
+      format: fill.format,
+      title: fill.template.name + (v[1] || v[0] ? ' ' + (v[1] || v[0]) : ''),
+    });
+    fillDialog.close();
+    toast('Opgeslagen in je kluis');
+    showTab('vault');
+    openView(item.id);
+  });
 
   // ----- Sjabloon bewerken -----
 
@@ -1565,6 +1725,7 @@
   $('#app-version').textContent = window.QRKLUIS_VERSION || '';
 
   renderCreateFields();
+  loadTemplates();
   const initial = location.hash.slice(1);
   showTab(['scan', 'vault', 'history', 'create'].includes(initial) ? initial : 'scan');
 
