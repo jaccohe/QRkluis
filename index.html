@@ -19,7 +19,10 @@
       <img src="icons/icon.svg" alt="" width="28" height="28">
       <h1>QRkluis</h1>
     </div>
-    <span id="offline-badge" class="badge" hidden>Offline</span>
+    <div class="topbar-right">
+      <span id="offline-badge" class="badge" hidden>Offline</span>
+      <button type="button" id="btn-help" class="icon-btn help-btn" aria-label="Help">?</button>
+    </div>
   </header>
 
   <main>
@@ -182,6 +185,7 @@
     <form id="tpl-form" method="dialog" autocomplete="off">
       <div class="sheet-head">
         <h2 id="tpl-editor-title">Nieuw sjabloon</h2>
+        <button type="button" class="icon-btn help-btn small-help" data-help="templates" aria-label="Uitleg sjablonen">?</button>
         <button type="button" id="btn-tpl-close" class="icon-btn" aria-label="Sluiten">✕</button>
       </div>
       <label class="field">
@@ -250,6 +254,7 @@
     <div class="sheet-body">
       <div class="sheet-head">
         <h2>Ontleden</h2>
+        <button type="button" class="icon-btn help-btn small-help" data-help="decoder" aria-label="Uitleg Ontleden">?</button>
         <button type="button" id="btn-dec-close" class="icon-btn" aria-label="Sluiten">✕</button>
       </div>
       <details id="dec-raw-box" class="raw-box">
@@ -324,6 +329,7 @@
     <div class="sheet-body">
       <div class="sheet-head">
         <h2 id="fill-title">Gegevens aanpassen</h2>
+        <button type="button" class="icon-btn help-btn small-help" data-help="fill" aria-label="Uitleg gegevens aanpassen">?</button>
         <button type="button" id="btn-fill-close" class="icon-btn" aria-label="Sluiten">✕</button>
       </div>
       <p id="fill-sub" class="muted small"></p>
@@ -336,6 +342,131 @@
         <button type="button" id="btn-fill-copy" class="btn ghost">Kopieer inhoud</button>
         <button type="button" id="btn-fill-reset" class="btn ghost">Herstel</button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- HELP -->
+  <dialog id="help" class="sheet">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <h2>Help</h2>
+        <button type="button" id="btn-help-close" class="icon-btn" aria-label="Sluiten">✕</button>
+      </div>
+      <p class="muted small">Tik op een onderwerp voor uitleg. Alles wat je in QRkluis bewaart blijft op dit apparaat.</p>
+      <input id="help-search" type="search" class="input" placeholder="Zoek in de help…" aria-label="Zoek in de help">
+      <div id="help-list" class="help-list">
+        <details id="help-start" data-topic="start">
+          <summary>Snel beginnen</summary>
+          <ol>
+            <li>Open de app: de camera start vanzelf op het tabblad <b>Scannen</b>.</li>
+            <li>Richt op een QR-code of Data Matrix. Na de scan zie je de inhoud met knoppen eronder.</li>
+            <li>Tik op <b>Opslaan in kluis</b> om hem te bewaren, of op <b>Ontleden</b> om de data te bekijken.</li>
+            <li>Zelf een code maken doe je op het tabblad <b>Maken</b>.</li>
+          </ol>
+        </details>
+        <details id="help-scan" data-topic="scan">
+          <summary>Scannen</summary>
+          <p>De camera start automatisch als je de app opent. Leest hij een code, dan stopt de camera en zie je het resultaat:</p>
+          <ul>
+            <li><b>Opslaan in kluis</b>: bewaart de code, met titel, notitie en favoriet.</li>
+            <li><b>Openen</b>: bij een link, telefoonnummer, e-mail of sms.</li>
+            <li><b>Kopiëren</b>: zet de inhoud op het klembord.</li>
+            <li><b>Ontleden</b>: toont de opbouw van de data (zie Ontleden).</li>
+            <li><b>Gegevens aanpassen</b>: verschijnt als de code op een van je sjablonen past.</li>
+            <li><b>Sjabloon importeren</b>: verschijnt als je een gedeeld sjabloon scant.</li>
+            <li><b>Opnieuw scannen</b>: zet de camera weer aan.</li>
+          </ul>
+          <p>Met <b>Uit afbeelding scannen</b> lees je een code uit een foto of schermafbeelding.</p>
+          <p>Onder de camera staan je <b>favorieten</b>, zodat je die meteen kunt tonen.</p>
+        </details>
+        <details id="help-vault" data-topic="vault">
+          <summary>Kluis en favorieten</summary>
+          <p>De kluis bevat alle codes die je hebt opgeslagen of gemaakt. Zoek op titel, inhoud of notitie, en filter op favorieten, gescand of gemaakt.</p>
+          <p>Tik op een code voor het <b>bekijkvenster</b>: een grote code om te laten scannen, met Kopiëren, Download PNG, Ontleden en Bewerken. Met de ster ☆ maak je er een favoriet van.</p>
+          <p>Bij <b>Bewerken</b> pas je titel, inhoud, notitie en codetype (QR of Data Matrix) aan, of verwijder je de code.</p>
+        </details>
+        <details id="help-history" data-topic="history">
+          <summary>Geschiedenis</summary>
+          <p>Elke scan komt vanzelf in de geschiedenis, ook als je hem niet opslaat (de laatste 500). Vanuit daar kun je een scan alsnog opslaan, kopiëren, ontleden of verwijderen. Met <b>Geschiedenis wissen</b> maak je de lijst leeg.</p>
+        </details>
+        <details id="help-create" data-topic="create">
+          <summary>Codes maken</summary>
+          <p>Kies op het tabblad <b>Maken</b> een soort: tekst, link, wifi, e-mail, telefoon, sms of een van <b>Mijn sjablonen</b>. Vul de velden in; het voorbeeld verandert direct mee.</p>
+          <p>Kies het <b>codetype</b>: QR-code of Data Matrix. Bij QR kies je ook de foutcorrectie: hoger is beter leesbaar bij schade, maar de code wordt groter.</p>
+          <p>Daarna: <b>Opslaan in kluis</b>, <b>Download PNG</b> of <b>Delen</b>.</p>
+        </details>
+        <details id="help-datamatrix" data-topic="datamatrix">
+          <summary>Data Matrix</summary>
+          <p>QRkluis scant en maakt ook Data Matrix-codes, zoals op medicijnen en pakketlabels. Kies bij Maken of Bewerken het codetype <b>Data Matrix</b>.</p>
+          <p>Data Matrix ondersteunt alleen gewone Westerse tekens. Bevat de inhoud bijvoorbeeld emoji, dan maakt de app een QR-code en meldt dat.</p>
+        </details>
+        <details id="help-decoder" data-topic="decoder">
+          <summary>Ontleden</summary>
+          <p>Ontleden laat zien hoe de data in een code is opgebouwd. Handig voor codes van eigen toepassingen, waarbij velden met bepaalde tekens zijn gescheiden.</p>
+          <ul>
+            <li><b>Ruwe inhoud</b>: de volledige tekst. Onzichtbare tekens staan in een oranje blokje (bijv. <span class="ctrl">GS</span>), scheidingstekens in kleur. Zet <b>Toon als hex</b> aan voor de bytes.</li>
+            <li><b>Splitsen op</b>: automatisch herkend, een bekend teken, een eigen teken, of <b>meerdere tekens tegelijk</b>.</li>
+            <li><b>GS1</b>: productcodes (GTIN, batch, vervaldatum) worden vanzelf uitgelezen.</li>
+            <li><b>Sleutel/waarde-teken</b>: splitst elk veld in een naam en waarde, bijv. <code>naam=waarde</code>.</li>
+            <li>Geef velden een <b>naam</b> en tik op <b>Kopieer</b> naast een veld om alleen die waarde te kopiëren.</li>
+          </ul>
+          <p>Bij veel velden helpen <b>Zoek in velden</b>, <b>Compacte tabel</b> en <b>Lege velden verbergen</b>.</p>
+        </details>
+        <details id="help-separators" data-topic="separators">
+          <summary>Scheidingstekens typen</summary>
+          <p>In een tekstvak voor eigen tekens telt elk teken apart: <code>|;#</code> zijn drie scheidingstekens. Is een scheiding langer dan één teken, zet dan spaties ertussen: <code>:: ;; ##</code>.</p>
+          <p>Onzichtbare tekens typ je zo:</p>
+          <ul>
+            <li><code>\x1D</code> = GS (groepsscheiding), <code>\x1E</code> = RS, <code>\x04</code> = EOT</li>
+            <li><code>\t</code> = tab, <code>\n</code> = nieuwe regel, <code>\r</code> = regelterugloop</li>
+            <li><code>\s</code> = spatie, <code>\\</code> = een backslash</li>
+          </ul>
+          <p>Gebruik je meerdere tekens, dan is het meest gebruikte teken de <b>hoofdscheiding</b>. Na elk ander teken (het 2de of 3de) zie je een <b>gekleurde lijn</b>, en de groepen velden krijgen om en om een andere achtergrond.</p>
+        </details>
+        <details id="help-end" data-topic="end">
+          <summary>Eindteken</summary>
+          <p>Een eindteken staat achter het laatste veld. Daarmee zie je of het einde van de code is bereikt.</p>
+          <ul>
+            <li><span class="end-ok-text">✓ Groen</span>: het eindteken is gevonden, de code is compleet.</li>
+            <li><span class="end-miss-text">⚠ Rood</span>: het eindteken ontbreekt, de code is mogelijk afgekapt of niet compleet.</li>
+          </ul>
+          <p>Stel het in bij Ontleden of in een sjabloon. Bij Maken zet de app het eindteken er vanzelf achter.</p>
+        </details>
+        <details id="help-templates" data-topic="templates">
+          <summary>Sjablonen</summary>
+          <p>Een sjabloon onthoudt de opbouw van een code: scheidingstekens, veldnamen, eindteken en eventueel een vaste begintekst. Codes met dezelfde opbouw worden daarna vanzelf zo ontleed.</p>
+          <ul>
+            <li><b>Maken vanuit een scan</b>: kies in Ontleden de juiste splitsing, geef velden een naam en tik op <b>Sjabloon opslaan</b>.</li>
+            <li><b>Maken zonder scan</b>: tik bij Maken op <b>Nieuw sjabloon</b>. Voeg velden toe, met per veld een standaardwaarde en eventueel een eigen scheidingsteken naar het volgende veld.</li>
+            <li><b>Code maken</b>: kies het sjabloon bij Soort, of tik op <b>Code maken</b> in de lijst Mijn sjablonen.</li>
+            <li><b>Delen als QR</b>: laat iemand anders de code scannen en op <b>Sjabloon importeren</b> tikken.</li>
+          </ul>
+          <p>Sjablonen worden op dit apparaat bewaard en gaan mee in de back-up.</p>
+        </details>
+        <details id="help-fill" data-topic="fill">
+          <summary>Gegevens aanpassen</summary>
+          <p>Past een code op een sjabloon, dan zie je de knop <b>Gegevens aanpassen</b> bij de scan, in het bekijkvenster en bij Ontleden.</p>
+          <p>Je ziet dan alleen de velden, in groepen per scheidingsteken, zonder sjablooninstellingen. Aangepaste velden zijn gemarkeerd en de code verandert direct mee.</p>
+          <ul>
+            <li><b>Opslaan</b>: overschrijft de code in de kluis (alleen als je vanuit de kluis kwam).</li>
+            <li><b>Opslaan als nieuwe code</b>: bewaart een kopie met de nieuwe waarden.</li>
+            <li><b>Herstel</b>: zet alle velden terug.</li>
+          </ul>
+          <p>Typ je een scheidingsteken of het eindteken in een veld, dan krijg je een waarschuwing, want dan klopt de opbouw niet meer.</p>
+        </details>
+        <details id="help-backup" data-topic="backup">
+          <summary>Back-up en overzetten</summary>
+          <p>Onderaan het tabblad <b>Kluis</b> staat <b>Back-up exporteren</b>: een bestand met al je codes en sjablonen. Met <b>Back-up importeren</b> lees je dat weer in, ook op een ander apparaat. Codes die er al staan worden niet verwijderd.</p>
+        </details>
+        <details id="help-app" data-topic="app">
+          <summary>Offline, installeren en updates</summary>
+          <p>QRkluis werkt ook zonder internet. Installeer hem als app via het menu van je browser: <b>Toevoegen aan beginscherm</b> of <b>App installeren</b>.</p>
+          <p>Er is een nieuwe versie zodra je de app opent met internet: hij haalt die op en herlaadt zich één keer. Het versienummer staat onderaan het tabblad Kluis.</p>
+          <p><b>Privacy</b>: alle codes, scans en sjablonen staan alleen op dit apparaat. Er wordt niets verstuurd.</p>
+        </details>
+      </div>
+      <p id="help-none" class="muted small" hidden>Niets gevonden.</p>
+      <p class="muted small center-text">QRkluis versie <span id="help-version"></span></p>
     </div>
   </dialog>
 
