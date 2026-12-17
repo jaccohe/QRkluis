@@ -109,41 +109,86 @@
     return qr;
   }
 
-  // Tekent de QR-code op een canvas (met witte rand), schaalbaar en scherp.
+  // ---------- Data Matrix (via ZXing, pas geladen als het nodig is) ----------
+
+  let zxingPromise = null;
+  function loadZxing() {
+    if (window.ZXing) return Promise.resolve();
+    if (!zxingPromise) {
+      zxingPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'vendor/zxing.min.js';
+        s.onload = () => resolve();
+        s.onerror = () => { zxingPromise = null; reject(new Error('ZXing niet geladen')); };
+        document.head.appendChild(s);
+      });
+    }
+    return zxingPromise;
+  }
+
+  // Zorgt dat het gevraagde formaat getekend kan worden.
+  function ready(format) {
+    return format === 'datamatrix' ? loadZxing().catch(() => {}) : Promise.resolve();
+  }
+
+  // De Data Matrix-tekenaar kan alleen Latin-1 (geen emoji of tekens als ✓).
+  function canDataMatrix(content) {
+    return /^[\u0000-\u00ff]*$/.test(content);
+  }
+
+  // Welk formaat er echt getekend wordt: Data Matrix als dat kan, anders QR.
+  function drawnFormat(content, format) {
+    return format === 'datamatrix' && window.ZXing && canDataMatrix(content) ? 'datamatrix' : 'qr';
+  }
+
+  // Raster van modules: { w, h, dark(x, y), margin }.
+  function matrix(content, ecl, format) {
+    if (drawnFormat(content, format) === 'datamatrix') {
+      const hints = new Map();
+      hints.set(ZXing.EncodeHintType.DATA_MATRIX_SHAPE, 1); // vierkant
+      const m = new ZXing.DataMatrixWriter().encode(content, ZXing.BarcodeFormat.DATA_MATRIX, 0, 0, hints);
+      return { w: m.getWidth(), h: m.getHeight(), dark: (x, y) => m.get(x, y), margin: 2 };
+    }
+    const qr = make(content, ecl);
+    const n = qr.getModuleCount();
+    return { w: n, h: n, dark: (x, y) => qr.isDark(y, x), margin: 4 };
+  }
+
+  // Tekent de code op een canvas (met witte rand), schaalbaar en scherp.
   function toCanvas(content, opts) {
-    const o = Object.assign({ size: 512, margin: 4, ecl: 'M' }, opts);
-    const qr = make(content, o.ecl);
-    const count = qr.getModuleCount();
-    const total = count + o.margin * 2;
-    const cell = Math.max(1, Math.floor(o.size / total));
-    const px = cell * total;
+    const o = Object.assign({ size: 512, ecl: 'M', format: 'qr' }, opts);
+    const m = matrix(content, o.ecl, o.format);
+    const tw = m.w + m.margin * 2;
+    const th = m.h + m.margin * 2;
+    const cell = Math.max(1, Math.floor(o.size / Math.max(tw, th)));
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = px;
+    canvas.width = cell * tw;
+    canvas.height = cell * th;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, px, px);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#000000';
-    for (let r = 0; r < count; r++) {
-      for (let c = 0; c < count; c++) {
-        if (qr.isDark(r, c)) ctx.fillRect((c + o.margin) * cell, (r + o.margin) * cell, cell, cell);
+    for (let y = 0; y < m.h; y++) {
+      for (let x = 0; x < m.w; x++) {
+        if (m.dark(x, y)) ctx.fillRect((x + m.margin) * cell, (y + m.margin) * cell, cell, cell);
       }
     }
     return canvas;
   }
 
-  function toSvg(content, ecl) {
-    const qr = make(content, ecl);
-    const count = qr.getModuleCount();
-    const m = 4;
-    const n = count + m * 2;
+  function toSvg(content, ecl, format) {
+    const m = matrix(content, ecl, format);
+    const tw = m.w + m.margin * 2;
+    const th = m.h + m.margin * 2;
     let d = '';
-    for (let r = 0; r < count; r++) {
-      for (let c = 0; c < count; c++) {
-        if (qr.isDark(r, c)) d += 'M' + (c + m) + ' ' + (r + m) + 'h1v1h-1z';
+    for (let y = 0; y < m.h; y++) {
+      for (let x = 0; x < m.w; x++) {
+        if (m.dark(x, y)) d += 'M' + (x + m.margin) + ' ' + (y + m.margin) + 'h1v1h-1z';
       }
     }
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + ' ' + n +
-      '" shape-rendering="crispEdges" role="img" aria-label="QR-code"><rect width="100%" height="100%" fill="#fff"/><path d="' +
+    const label = drawnFormat(content, format) === 'datamatrix' ? 'Data Matrix' : 'QR-code';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + tw + ' ' + th +
+      '" shape-rendering="crispEdges" role="img" aria-label="' + label + '"><rect width="100%" height="100%" fill="#fff"/><path d="' +
       d + '" fill="#000"/></svg>';
   }
 
@@ -152,5 +197,5 @@
     qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
   }
 
-  window.QR = { KIND_LABELS, detectKind, openableHref, parseWifi, summary, buildPayload, toCanvas, toSvg };
+  window.QR = { KIND_LABELS, detectKind, openableHref, parseWifi, summary, buildPayload, toCanvas, toSvg, loadZxing, ready, canDataMatrix, drawnFormat };
 })();

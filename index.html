@@ -119,6 +119,13 @@
         </label>
         <div id="create-fields"></div>
         <label class="field">
+          <span>Codetype</span>
+          <select id="create-format" class="input">
+            <option value="qr" selected>QR-code</option>
+            <option value="datamatrix">Data Matrix</option>
+          </select>
+        </label>
+        <label class="field" id="create-ecl-field">
           <span>Foutcorrectie</span>
           <select id="create-ecl" class="input">
             <option value="L">Laag (7%)</option>
@@ -201,6 +208,13 @@
       <label class="field">
         <span>Notitie</span>
         <textarea id="detail-notes" class="input" rows="2" placeholder="Optioneel"></textarea>
+      </label>
+      <label class="field">
+        <span>Codetype</span>
+        <select id="detail-format" class="input">
+          <option value="qr">QR-code</option>
+          <option value="datamatrix">Data Matrix</option>
+        </select>
       </label>
       <label class="check">
         <input id="detail-fav" type="checkbox"> Favoriet
