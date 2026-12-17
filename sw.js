@@ -1,6 +1,12 @@
 // Service worker: bewaart de app in de cache zodat hij offline werkt.
-importScripts('js/version.js');
-const CACHE = 'qrkluis-' + self.QRKLUIS_VERSION;
+//
+// Elke versie krijgt een eigen, complete cache. Bij installeren worden alle
+// bestanden vers van de server gehaald (langs de HTTP-cache heen), zodat er
+// nooit een mix van oude en nieuwe bestanden ontstaat. Het versienummer staat
+// hier letterlijk, zodat sw.js bij elke release verandert en de browser de
+// update ziet. Houd het gelijk aan js/version.js.
+const VERSION = '1.3.1';
+const CACHE = 'qrkluis-' + VERSION;
 const ASSETS = [
   './',
   'index.html',
@@ -19,40 +25,38 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('qrkluis-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// Eerst de cache, op de achtergrond bijwerken vanaf het netwerk.
+// Alleen uit de cache van deze versie serveren; wat daar niet in staat komt van het netwerk.
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
 
-  event.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
-      const network = fetch(req)
-        .then((res) => {
-          if (res && res.ok) cache.put(req, res.clone());
-          return res;
-        })
-        .catch(() => null);
-
-      if (cached) {
-        event.waitUntil(network);
-        return cached;
-      }
-      const res = await network;
-      if (res) return res;
-      if (req.mode === 'navigate') return cache.match('index.html');
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    if (req.mode === 'navigate') {
+      const page = await cache.match('./') || await cache.match('index.html');
+      if (page) return page;
+    }
+    const cached = await cache.match(req, { ignoreSearch: true });
+    if (cached) return cached;
+    try {
+      return await fetch(req);
+    } catch (e) {
       return new Response('', { status: 504, statusText: 'Offline' });
-    })
-  );
+    }
+  })());
 });

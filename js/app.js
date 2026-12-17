@@ -706,8 +706,20 @@
   showTab(['scan', 'vault', 'history', 'create'].includes(initial) ? initial : 'scan');
 
   if ('serviceWorker' in navigator) {
+    // Herlaad één keer zodra een nieuwe versie de pagina overneemt, zodat alle bestanden bij elkaar passen.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return;
+      reloading = true;
+      location.reload();
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) reg.update().catch(() => {});
+        });
+      }).catch(() => {});
     });
   }
 })();
