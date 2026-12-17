@@ -240,6 +240,7 @@
     DB.logScan(value, kind, lastFormat).catch(() => {});
     $('#scan-result-type').textContent = QR.KIND_LABELS[kind];
     $('#scan-result-format').textContent = FORMAT_NAMES[lastFormat];
+    $('#btn-scan-import-tpl').hidden = !Decoder.isTemplateCode(value);
     $('#scan-result-content').textContent = value;
     const href = QR.openableHref(value);
     const open = $('#btn-scan-open');
@@ -254,6 +255,7 @@
   $('#btn-scan-again').addEventListener('click', startCamera);
   $('#btn-scan-copy').addEventListener('click', () => copy(lastScan));
   $('#btn-scan-decode').addEventListener('click', () => lastScan && openDecoder(lastScan));
+  $('#btn-scan-import-tpl').addEventListener('click', () => lastScan && importTemplateCode(lastScan));
   $('#btn-scan-save').addEventListener('click', async () => {
     if (!lastScan) return;
     const item = await DB.add({ content: lastScan, kind: QR.detectKind(lastScan), source: 'scanned', format: lastFormat });
@@ -440,7 +442,8 @@
         actions.appendChild(a);
       }
       actions.appendChild(smallBtn('Kopiëren', () => copy(h.content)));
-      actions.appendChild(smallBtn('Ontleden', () => openDecoder(h.content)));
+      if (Decoder.isTemplateCode(h.content)) actions.appendChild(smallBtn('Sjabloon importeren', () => importTemplateCode(h.content), 'primary'));
+      else actions.appendChild(smallBtn('Ontleden', () => openDecoder(h.content)));
       actions.appendChild(smallBtn('Verwijderen', async () => {
         await DB.removeHistory(h.id);
         renderHistory();
@@ -639,7 +642,9 @@
       kv: mode === 'gs1' ? '' : $('#dec-kv').value,
       prefix: $('#dec-prefix').value,
       fieldNames: mode === 'gs1' ? [] : currentNames(),
+      fieldDefaults: dec.template ? (dec.template.fieldDefaults || []) : [],
     });
+    loadTemplates();
     dec.templates = await DB.templates();
     dec.template = saved;
     fillTemplateSelect();
@@ -649,6 +654,7 @@
   $('#btn-dec-delete').addEventListener('click', async () => {
     if (!dec.template || !confirm('Sjabloon "' + dec.template.name + '" verwijderen?')) return;
     await DB.removeTemplate(dec.template.id);
+    loadTemplates();
     dec.templates = await DB.templates();
     dec.template = null;
     fillTemplateSelect();
@@ -715,6 +721,7 @@
     $('#view-notes').hidden = !item.notes;
     $('#view-meta').textContent = $('#detail-meta').textContent = metaText(item);
     setFavButton(item.favorite);
+    $('#btn-view-import-tpl').hidden = !Decoder.isTemplateCode(item.content);
     const href = QR.openableHref(item.content);
     const open = $('#btn-view-open');
     open.hidden = !href;
@@ -751,6 +758,7 @@
     if (currentTab === 'scan') renderFavorites();
   });
   $('#btn-view-decode').addEventListener('click', () => viewItem && openDecoder(viewItem.content));
+  $('#btn-view-import-tpl').addEventListener('click', () => viewItem && importTemplateCode(viewItem.content));
   $('#btn-view-edit').addEventListener('click', () => {
     if (!viewItem) return;
     const id = viewItem.id;
@@ -761,7 +769,7 @@
   // Camera weer aanzetten als er geen venster meer open is.
   function afterDialogClose() {
     setTimeout(() => {
-      if (dialog.open || viewDialog.open || decDialog.open) return;
+      if ([dialog, viewDialog, decDialog, $('#tpl-editor'), $('#tpl-qr')].some((d) => d.open)) return;
       if (currentTab === 'scan') { renderFavorites(); autoStartCamera(); }
     }, 0);
   }
@@ -833,11 +841,21 @@
     ],
   };
 
+  // Velden voor de gekozen soort, of voor een eigen sjabloon.
+  function createFieldsFor(kind) {
+    if (!kind.startsWith('tpl:')) return FIELDS[kind] || FIELDS.text;
+    const t = templateById(kind.slice(4));
+    if (!t) return FIELDS.text;
+    return (t.fieldNames || []).map((n, i) => ({
+      name: 'f' + i, label: n || 'Veld ' + (i + 1), type: 'text', value: (t.fieldDefaults || [])[i] || '',
+    }));
+  }
+
   function renderCreateFields() {
     const kind = $('#create-kind').value;
     const wrap = $('#create-fields');
     wrap.textContent = '';
-    for (const f of FIELDS[kind]) {
+    for (const f of createFieldsFor(kind)) {
       const label = document.createElement('label');
       label.className = f.type === 'checkbox' ? 'check' : 'field';
       let input;
@@ -854,6 +872,7 @@
       input.name = f.name;
       if (f.type !== 'checkbox') input.className = 'input';
       if (f.placeholder) input.placeholder = f.placeholder;
+      if (f.value) input.value = f.value;
       if (f.type === 'checkbox') {
         label.append(input, ' ' + f.label);
       } else {
@@ -877,7 +896,13 @@
 
   function updateCreatePreview() {
     const kind = $('#create-kind').value;
-    createPayload = QR.buildPayload(kind, readCreateForm());
+    const tpl = kind.startsWith('tpl:') ? templateById(kind.slice(4)) : null;
+    if (tpl) {
+      const data = readCreateForm();
+      createPayload = Decoder.buildFromTemplate(tpl, (tpl.fieldNames || []).map((n, i) => data['f' + i] || ''));
+    } else {
+      createPayload = QR.buildPayload(kind, readCreateForm());
+    }
     const format = $('#create-format').value;
     $('#create-ecl-field').hidden = format === 'datamatrix';
     const ok = renderQrInto($('#create-preview'), createPayload, $('#create-ecl').value, format);
@@ -901,6 +926,10 @@
     const kind = $('#create-kind').value;
     const f = readCreateForm();
     if (kind === 'wifi') return 'Wifi ' + (f.ssid || '');
+    if (kind.startsWith('tpl:')) {
+      const t = templateById(kind.slice(4));
+      return t ? t.name + (f.f1 || f.f0 ? ' ' + (f.f1 || f.f0) : '') : '';
+    }
     return '';
   }
 
@@ -934,6 +963,241 @@
         } catch (e) { /* geannuleerd */ }
       });
     });
+  }
+
+  // ---------- Sjablonen: beheren, codes maken en delen ----------
+
+  let allTemplates = [];
+
+  async function loadTemplates() {
+    allTemplates = await DB.templates();
+    renderTemplates();
+    refreshKindSelect();
+    return allTemplates;
+  }
+
+  function templateById(id) {
+    return allTemplates.find((t) => t.id === id) || null;
+  }
+
+  function renderTemplates() {
+    const list = $('#tpl-list');
+    list.textContent = '';
+    $('#tpl-empty').hidden = allTemplates.length > 0;
+    for (const t of allTemplates) {
+      const li = document.createElement('li');
+      li.className = 'tpl-item';
+      const name = document.createElement('div');
+      name.className = 'tpl-item-name';
+      name.textContent = t.name;
+      const sub = document.createElement('div');
+      sub.className = 'muted small';
+      sub.textContent = t.mode === 'gs1'
+        ? 'GS1'
+        : (t.fieldNames || []).length + ' velden · ' + sepLabel(t.separator) + (t.kv ? ' · sleutel' + t.kv + 'waarde' : '');
+      const actions = document.createElement('div');
+      actions.className = 'hist-actions';
+      if (t.mode !== 'gs1') actions.appendChild(smallBtn('Code maken', () => useTemplate(t.id), 'primary'));
+      actions.appendChild(smallBtn('Bewerken', () => openTemplateEditor(t)));
+      actions.appendChild(smallBtn('Delen als QR', () => openTemplateQr(t)));
+      li.append(name, sub, actions);
+      list.appendChild(li);
+    }
+  }
+
+  function sepLabel(sep) {
+    if (!sep) return 'niet gesplitst';
+    const known = Decoder.SEPARATORS.find((s) => s.value === sep);
+    return known ? known.label : '"' + sep + '"';
+  }
+
+  // Soort-keuze in Maken: vaste soorten plus de eigen sjablonen.
+  function refreshKindSelect() {
+    const sel = $('#create-kind');
+    const current = sel.value;
+    sel.querySelectorAll('optgroup').forEach((g) => g.remove());
+    const usable = allTemplates.filter((t) => t.mode !== 'gs1');
+    if (usable.length) {
+      const group = document.createElement('optgroup');
+      group.label = 'Mijn sjablonen';
+      for (const t of usable) group.appendChild(new Option(t.name, 'tpl:' + t.id));
+      sel.appendChild(group);
+    }
+    const stillThere = Array.from(sel.options).some((o) => o.value === current);
+    sel.value = stillThere ? current : 'text';
+    if (!stillThere || current.startsWith('tpl:')) renderCreateFields();
+  }
+
+  function useTemplate(id) {
+    $('#create-kind').value = 'tpl:' + id;
+    renderCreateFields();
+  loadTemplates();
+    $('#create-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const first = $('#create-fields input');
+    if (first) first.focus();
+  }
+
+  // ----- Sjabloon bewerken -----
+
+  const tplDialog = $('#tpl-editor');
+  let tplEditing = null;
+
+  function fillTplSepSelect() {
+    const sel = $('#tpl-sep');
+    if (sel.options.length) return;
+    for (const s of Decoder.SEPARATORS) sel.add(new Option(s.label, s.id));
+    sel.add(new Option('Eigen teken…', 'custom'));
+  }
+
+  function tplSeparator() {
+    const v = $('#tpl-sep').value;
+    if (v === 'custom') return $('#tpl-custom').value;
+    const s = Decoder.SEPARATORS.find((x) => x.id === v);
+    return s ? s.value : '';
+  }
+
+  function addTplField(name, def) {
+    const li = document.createElement('li');
+    li.className = 'tpl-field';
+    const num = document.createElement('span');
+    num.className = 'dec-num';
+    const n = document.createElement('input');
+    n.className = 'input tpl-fname';
+    n.placeholder = 'Naam';
+    n.value = name || '';
+    n.setAttribute('aria-label', 'Naam van het veld');
+    const d = document.createElement('input');
+    d.className = 'input tpl-fdef';
+    d.placeholder = 'Vaste waarde';
+    d.value = def || '';
+    d.setAttribute('aria-label', 'Vaste waarde');
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'icon-btn';
+    rm.textContent = '✕';
+    rm.setAttribute('aria-label', 'Veld verwijderen');
+    rm.addEventListener('click', () => { li.remove(); renumberTplFields(); updateTplExample(); });
+    li.append(num, n, d, rm);
+    $('#tpl-fields').appendChild(li);
+    renumberTplFields();
+    return n;
+  }
+
+  function renumberTplFields() {
+    document.querySelectorAll('#tpl-fields .dec-num').forEach((el, i) => { el.textContent = i + 1; });
+  }
+
+  function readTplForm() {
+    const rows = Array.from(document.querySelectorAll('#tpl-fields .tpl-field'));
+    return {
+      name: $('#tpl-name').value.trim(),
+      mode: 'split',
+      separator: tplSeparator(),
+      kv: $('#tpl-kv').value,
+      prefix: $('#tpl-prefix').value,
+      fieldNames: rows.map((r) => r.querySelector('.tpl-fname').value.trim()),
+      fieldDefaults: rows.map((r) => r.querySelector('.tpl-fdef').value),
+    };
+  }
+
+  function updateTplExample() {
+    $('#tpl-custom-wrap').hidden = $('#tpl-sep').value !== 'custom';
+    const t = readTplForm();
+    const values = t.fieldNames.map((n, i) => t.fieldDefaults[i] || '<' + (n || 'veld ' + (i + 1)) + '>');
+    renderTokens($('#tpl-example'), values.length ? Decoder.buildFromTemplate(t, values) : '(nog geen velden)');
+  }
+
+  function openTemplateEditor(t) {
+    fillTplSepSelect();
+    tplEditing = t || null;
+    $('#tpl-editor-title').textContent = t ? 'Sjabloon bewerken' : 'Nieuw sjabloon';
+    $('#btn-tpl-delete').hidden = !t;
+    $('#tpl-name').value = t ? t.name : '';
+    const known = t && Decoder.SEPARATORS.find((s) => s.value === t.separator);
+    $('#tpl-sep').value = !t ? 'pipe' : (known ? known.id : 'custom');
+    $('#tpl-custom').value = t && !known ? t.separator : '';
+    $('#tpl-kv').value = t ? (t.kv || '') : '';
+    $('#tpl-prefix').value = t ? (t.prefix || '') : '';
+    $('#tpl-fields').textContent = '';
+    const names = t ? (t.fieldNames || []) : ['', ''];
+    names.forEach((n, i) => addTplField(n, t && t.fieldDefaults ? t.fieldDefaults[i] : ''));
+    const gs1 = t && t.mode === 'gs1';
+    $('#tpl-form').querySelectorAll('.dec-options, #tpl-fields, #btn-tpl-addfield').forEach((el) => { el.hidden = gs1; });
+    updateTplExample();
+    stopCamera();
+    if (!tplDialog.open) tplDialog.showModal();
+  }
+
+  $('#btn-tpl-new').addEventListener('click', () => openTemplateEditor(null));
+  $('#btn-tpl-close').addEventListener('click', () => tplDialog.close());
+  $('#btn-tpl-addfield').addEventListener('click', () => { addTplField('', '').focus(); updateTplExample(); });
+  $('#tpl-form').addEventListener('input', updateTplExample);
+  $('#tpl-sep').addEventListener('change', updateTplExample);
+  tplDialog.addEventListener('close', afterDialogClose);
+
+  $('#tpl-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const t = readTplForm();
+    if (!t.name) { toast('Geef het sjabloon een naam'); return; }
+    if (tplEditing && tplEditing.mode === 'gs1') {
+      await DB.saveTemplate({ ...tplEditing, name: t.name, prefix: t.prefix });
+    } else {
+      if (!t.separator && t.fieldNames.length > 1) { toast('Kies een scheidingsteken'); return; }
+      if (!t.fieldNames.length) { toast('Voeg minstens één veld toe'); return; }
+      await DB.saveTemplate({ ...(tplEditing || {}), ...t });
+    }
+    tplDialog.close();
+    toast('Sjabloon "' + t.name + '" opgeslagen');
+    loadTemplates();
+  });
+
+  $('#btn-tpl-delete').addEventListener('click', async () => {
+    if (!tplEditing || !confirm('Sjabloon "' + tplEditing.name + '" verwijderen?')) return;
+    await DB.removeTemplate(tplEditing.id);
+    tplDialog.close();
+    toast('Sjabloon verwijderd');
+    loadTemplates();
+  });
+
+  $('#btn-tpl-share').addEventListener('click', () => {
+    const t = tplEditing && tplEditing.mode === 'gs1' ? { ...tplEditing, name: $('#tpl-name').value.trim() || tplEditing.name } : readTplForm();
+    if (!t.name) { toast('Geef het sjabloon eerst een naam'); return; }
+    openTemplateQr(t);
+  });
+
+  // ----- Sjabloon delen als QR -----
+
+  const tplQrDialog = $('#tpl-qr');
+  let tplQrCode = '';
+  let tplQrName = '';
+
+  function openTemplateQr(t) {
+    tplQrCode = Decoder.templateToCode(t);
+    tplQrName = t.name;
+    $('#tpl-qr-title').textContent = 'Sjabloon: ' + t.name;
+    renderQrInto($('#tpl-qr-box'), tplQrCode, 'M', 'qr');
+    stopCamera();
+    if (!tplQrDialog.open) tplQrDialog.showModal();
+  }
+
+  $('#btn-tpl-qr-close').addEventListener('click', () => tplQrDialog.close());
+  tplQrDialog.addEventListener('close', afterDialogClose);
+  $('#btn-tpl-qr-download').addEventListener('click', () => downloadPng(tplQrCode, 'sjabloon ' + tplQrName, 'M', 'qr'));
+  $('#btn-tpl-qr-save').addEventListener('click', async () => {
+    await DB.add({ content: tplQrCode, kind: 'template', source: 'created', title: 'Sjabloon ' + tplQrName, format: 'qr' });
+    toast('Sjabloon-QR opgeslagen in je kluis');
+  });
+
+  // ----- Sjabloon importeren uit een gescande code -----
+
+  async function importTemplateCode(content) {
+    const t = Decoder.templateFromCode(content);
+    if (!t) { toast('Dit is geen geldig sjabloon'); return; }
+    const existing = (await DB.templates()).find((x) => x.name === t.name);
+    if (existing && !confirm('Er is al een sjabloon "' + t.name + '". Vervangen?')) return;
+    await DB.saveTemplate({ ...t, id: existing ? existing.id : undefined });
+    await loadTemplates();
+    toast('Sjabloon "' + t.name + '" geïmporteerd');
   }
 
   // ---------- Back-up ----------
@@ -983,9 +1247,11 @@
           kv: String(t.kv || ''),
           prefix: String(t.prefix || ''),
           fieldNames: Array.isArray(t.fieldNames) ? t.fieldNames.map(String) : [],
+          fieldDefaults: Array.isArray(t.fieldDefaults) ? t.fieldDefaults.map(String) : [],
           updatedAt: Number(t.updatedAt) || now,
         }));
         await DB.importTemplates(templates);
+        loadTemplates();
       }
       toast(n + ' QR-code' + (n === 1 ? '' : 's') + ' geïmporteerd');
       renderVault();

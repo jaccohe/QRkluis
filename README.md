@@ -1,6 +1,6 @@
 # QRkluis
 
-**Versie 1.5.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
+**Versie 1.6.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
 
 Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te **bewerken** en zelf te **maken**. Werkt offline dankzij een service worker. Er gaat niets naar een server: alles staat in IndexedDB in je eigen browser.
 
@@ -13,6 +13,7 @@ Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te *
 - **Ontleden**: knop bij een scan, in het bekijkvenster en in de geschiedenis. Toont onzichtbare tekens (zoals GS), splitst op een scheidingsteken (automatisch herkend of zelf gekozen, ook een eigen teken), optioneel in sleutel en waarde, en leest GS1-codes (GTIN, batch, vervaldatum, enz.) uit. Geef de velden namen en bewaar dat als **sjabloon**: codes met dezelfde opbouw worden daarna vanzelf zo ontleed. Sjablonen gaan mee in de back-up.
 - **Bewerken**: via de knop Bewerken pas naam, inhoud en notitie aan; de QR-code wordt live opnieuw getekend. Openen, kopiëren, downloaden als PNG of verwijderen.
 - **Maken**: QR-code of Data Matrix, met tekst, link, wifi, e-mail, telefoon en sms, met keuze voor foutcorrectie. Downloaden als PNG, delen (waar de browser dat kan) of opslaan in de kluis. Gemaakt met [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator).
+- **Sjablonen**: onder Maken bij *Mijn sjablonen* maak, bewerk en verwijder je sjablonen, ook zonder eerst een code te scannen: naam, scheidingsteken, optioneel sleutel/waarde-teken en voorvoegsel, en de velden (met optioneel een vaste waarde). Kies een sjabloon bij *Soort* om er een nieuwe code mee te maken. Met *Delen als QR* deel je een sjabloon; scan die QR op een ander apparaat en tik *Sjabloon importeren*. De QR bevat de tekst `QRKLUIS:SJABLOON:1:` gevolgd door JSON.
 - **Back-up**: exporteren en importeren als JSON-bestand.
 - **Installeerbaar** als app (manifest + iconen) en volledig **offline** te gebruiken.
 
@@ -36,6 +37,7 @@ Het versienummer staat op twee plekken die gelijk moeten blijven: `js/version.js
 
 | Versie | Wijzigingen |
 | --- | --- |
+| 1.6.0 | Sjablonen zelf maken en beheren (in Maken), codes maken met een sjabloon, sjablonen delen en importeren via een QR-code |
 | 1.5.0 | Ontleden: onzichtbare tekens tonen, splitsen op scheidingsteken, sleutel/waarde, GS1, sjablonen die vanzelf herkend worden |
 | 1.4.0 | Data Matrix scannen (camera en afbeelding) en tekenen: opgeslagen Data Matrix-scans worden als Data Matrix getoond, codetype kiezen bij maken en bewerken |
 | 1.3.1 | Fix: updates kwamen soms half binnen (mix van oude en nieuwe bestanden), waardoor o.a. opslaan in de kluis niet meer werkte. De app laadt nu altijd één complete versie en herlaadt zichzelf na een update |
