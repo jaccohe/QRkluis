@@ -110,7 +110,7 @@ jobs:
           Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'USB\VID_1209*' -or $_.FriendlyName -like '*COM*' } | Format-Table -AutoSize FriendlyName, Status, InstanceId
           if ($t.ExitCode -ne 0) { throw "Zelftest mislukt" }
 
-      - name: Resultaat virtuele COM-poort
+      - name: Waarschuwing (alleen als de COM-poort-test mislukt)
         if: steps.e2e.outcome != 'success'
         run: echo "::warning::De test van de virtuele COM-poort is niet geslaagd op de GitHub-runner (zie stap hierboven). Het programma en het installatieprogramma zijn wel gebouwd."
 
