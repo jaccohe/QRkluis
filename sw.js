@@ -5,7 +5,7 @@
 // nooit een mix van oude en nieuwe bestanden ontstaat. Het versienummer staat
 // hier letterlijk, zodat sw.js bij elke release verandert en de browser de
 // update ziet. Houd het gelijk aan js/version.js.
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 const CACHE = 'qrkluis-' + VERSION;
 const ASSETS = [
   './',

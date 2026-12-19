@@ -488,3 +488,23 @@ mark.hl { background: #fde68a; color: inherit; border-radius: 2px; }
 #link-none p, #link-state p { margin: 8px 0; }
 #link-state .check { margin: 8px 0; }
 .small-list { margin: 6px 0; padding-left: 20px; font-size: 0.92rem; line-height: 1.5; }
+
+/* Ontleden overzichtelijker (v1.12.0) */
+.dec-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.dec-summary p { margin: 0; }
+.dec-kind { font-size: 0.8rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.dec-kind[hidden] { display: none; }
+.dec-settings summary .muted, .dec-template summary .muted { font-weight: 400; }
+.dec-settings .dec-options { margin-top: 10px; }
+.dec-tpl-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.dec-template[hidden] { display: none; }
+.dec-field { cursor: pointer; }
+.dec-name { border-color: transparent; background: transparent; }
+.dec-name:not(:disabled):hover, .dec-name:focus { border-color: var(--line); background: var(--surface); }
+.dec-name::placeholder { color: var(--muted); font-weight: 500; }
+.dec-copy { width: 36px; height: 36px; min-height: 0; padding: 0; display: grid; place-items: center; color: var(--accent); }
+.dec-copy svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dec-fields.compact .dec-copy { width: 30px; height: 30px; min-height: 0; padding: 0; }
+.dec-fields.compact .dec-copy svg { width: 17px; height: 17px; }
+.seg { border-radius: 3px; transition: background 0.15s; }
+.seg.on { background: #fde68a; color: #1f1300; box-shadow: 0 0 0 2px #fde68a; }

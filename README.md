@@ -1,6 +1,6 @@
 # QRkluis
 
-**Versie 1.11.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
+**Versie 1.12.0** · Live op GitHub Pages: **<https://jaccohe.github.io/QRkluis/>**
 
 Een webapp (PWA) om QR-codes te **scannen**, **op je apparaat te bewaren**, te **bewerken** en zelf te **maken**. Werkt offline dankzij een service worker. Er gaat niets naar een server: alles staat in IndexedDB in je eigen browser. Alleen als je je telefoon aan je computer koppelt, gaan scans (versleuteld, rechtstreeks) naar je eigen computer.
 
@@ -41,6 +41,7 @@ Het versienummer staat op twee plekken die gelijk moeten blijven: `js/version.js
 
 | Versie | Wijzigingen |
 | --- | --- |
+| 1.12.0 | Ontleden verbeterd: herkent vanzelf webadressen (met parameters), wifi, visitekaartjes (vCard/MECARD), agenda-afspraken, betaalverzoeken (SEPA, met IBAN-controle), e-mail, sms, locaties en JSON; herkent meerdere scheidingstekens tegelijk; velden staan bovenaan met instellingen en sjabloon ingeklapt; tik op een veld om het in de ruwe inhoud op te lichten |
 | 1.11.0 | Scans van je telefoon direct naar QRkluis op je computer sturen: koppelen via een QR-code, versleuteld rechtstreeks tussen de apparaten (Trystero/WebRTC), controlecode, alleen het gekoppelde apparaat wordt geaccepteerd, uitleg in het helpmenu |
 | 1.10.0 | Helpmenu: knop ? rechtsboven met uitleg over alle onderdelen, met zoeken; ook een ? bij Ontleden, de sjablooneditor en Gegevens aanpassen |
 | 1.9.0 | Gegevens aanpassen: past een gescande of opgeslagen code op een sjabloon, dan pas je de waarden aan in een eenvoudig formulier met groepen, zonder sjablooninstellingen; opslaan over de bestaande code of als nieuwe. Opgeslagen sjablonen staan nu direct na het openen van de app bij Maken |
