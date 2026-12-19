@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QRkluis Ontvanger</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="icon.png" alt="" width="32" height="32">
+      <div>
+        <h1>QRkluis Ontvanger</h1>
+        <p class="muted small">Scans van je telefoon naar programma's op deze computer</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button type="button" id="btn-test" class="btn ghost">Testscan versturen</button>
+      <button type="button" id="btn-hide" class="btn ghost" title="Het programma blijft scans ontvangen">Naar systeemvak</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <div class="col">
+      <!-- Telefoon -->
+      <section class="card" id="phone">
+        <h2>Telefoon</h2>
+        <div id="pair" hidden>
+          <div id="qr" class="qr"></div>
+          <ol class="steps">
+            <li>Open QRkluis op je telefoon (<span class="mono">jaccohe.github.io/QRkluis</span>).</li>
+            <li>Scan deze code en tik op <b>Koppelen met computer</b>.</li>
+          </ol>
+          <p class="muted small">Laat deze code niet aan anderen zien: wie hem als eerste scant, wordt gekoppeld.</p>
+        </div>
+        <div id="paired" hidden>
+          <p id="link-status" class="status"></p>
+          <p id="link-check" class="muted small" hidden>Controlecode: <b id="link-check-code" class="mono"></b>. Deze moet ook op je telefoon staan.</p>
+          <p class="muted small">Elke scan op je telefoon komt hier binnen en gaat naar de uitvoer die je rechts aanzet.</p>
+          <div class="row">
+            <button type="button" id="btn-retry" class="btn primary" hidden>Opnieuw verbinden</button>
+            <button type="button" id="btn-new" class="btn ghost">Andere telefoon koppelen</button>
+            <button type="button" id="btn-forget" class="btn ghost danger">Ontkoppelen</button>
+          </div>
+        </div>
+        <div id="none" hidden>
+          <p>Nog geen telefoon gekoppeld.</p>
+          <button type="button" id="btn-start" class="btn primary">Koppelcode tonen</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Laatste scans</h2>
+        <ol id="history" class="history"></ol>
+        <p id="history-empty" class="muted small">Nog geen scans ontvangen.</p>
+        <details>
+          <summary>Logboek</summary>
+          <pre id="log" class="log"></pre>
+        </details>
+      </section>
+    </div>
+    <div class="col">
+      <!-- Uitvoer -->
+      <section class="card outputs">
+        <h2>Uitvoer</h2>
+
+        <div class="out" id="out-vcom">
+          <label class="switch"><input type="checkbox" data-set="virtualCom"><span>Virtuele COM-poort</span></label>
+          <p class="muted small">Een eigen COM-poort, alsof er een USB-scanner met seriële poort is aangesloten. Kies deze poort in je programma.</p>
+          <p class="state" id="vcom-state"></p>
+          <div class="row" id="vcom-actions"></div>
+        </div>
+
+        <div class="out">
+          <label class="switch"><input type="checkbox" data-set="keyboard"><span>Toetsenbord</span></label>
+          <p class="muted small">Typt de scan in het venster dat actief is, zoals een USB-scanner. Geen driver nodig.</p>
+          <div class="fields" data-show="keyboard">
+            <label class="check"><input type="checkbox" data-set="keyboardSlow"> Langzaam typen (als er tekens wegvallen)</label>
+          </div>
+        </div>
+
+        <div class="out">
+          <label class="switch"><input type="checkbox" data-set="tcp"><span>TCP-poort</span></label>
+          <p class="muted small">Programma's verbinden met <span class="mono" id="tcp-addr"></span> en krijgen elke scan als tekst, zoals bij een netwerkscanner.</p>
+          <div class="fields" data-show="tcp">
+            <label>Poort <input type="number" min="1024" max="65535" data-set="tcpPort" data-num></label>
+          </div>
+          <p class="state" id="tcp-state"></p>
+        </div>
+
+        <div class="out">
+          <label class="switch"><input type="checkbox" data-set="ws"><span>WebSocket</span></label>
+          <p class="muted small">Voor webapps en eigen software: <span class="mono" id="ws-addr"></span> stuurt elke scan als JSON. <a href="#" id="ws-test">Testpagina openen</a></p>
+          <div class="fields" data-show="ws">
+            <label>Poort <input type="number" min="1024" max="65535" data-set="wsPort" data-num></label>
+            <label class="block">Toegestane websites (één per regel, bijv. <span class="mono">https://mijnapp.nl</span>). Pagina's op localhost en programma's mogen altijd.
+              <textarea rows="2" data-set="wsOrigins" spellcheck="false"></textarea></label>
+            <label class="check"><input type="checkbox" data-set="wsAnyOrigin"> Elke website toestaan (niet aangeraden)</label>
+          </div>
+          <p class="state" id="ws-state"></p>
+        </div>
+
+        <div class="out">
+          <label class="switch"><input type="checkbox" data-set="serial"><span>Bestaande COM-poort</span></label>
+          <p class="muted small">Stuurt naar een COM-poort die al bestaat, zoals een echte seriële poort of een com0com-paar.</p>
+          <div class="fields" data-show="serial">
+            <label>Poort <select data-set="serialPort" id="serial-ports"></select></label>
+            <label>Baudrate <select data-set="serialBaud" data-num>
+              <option>1200</option><option>2400</option><option>4800</option><option>9600</option><option>19200</option>
+              <option>38400</option><option>57600</option><option>115200</option></select></label>
+          </div>
+          <p class="state" id="serial-state"></p>
+        </div>
+      </section>
+      <!-- Opmaak en programma -->
+      <section class="card">
+        <h2>Opmaak van elke scan</h2>
+        <div class="fields always">
+          <label>Eindteken
+            <select data-set="suffix">
+              <option value="crlf">Enter (CR LF)</option>
+              <option value="cr">CR</option>
+              <option value="lf">LF</option>
+              <option value="tab">Tab</option>
+              <option value="none">Geen</option>
+            </select></label>
+          <label>Voorvoegsel <input type="text" maxlength="50" data-set="prefix" placeholder="(geen)" spellcheck="false"></label>
+          <label>Tekenset
+            <select data-set="encoding">
+              <option value="utf8">UTF-8</option>
+              <option value="ansi">ANSI (Windows-1252, oudere programma's)</option>
+            </select></label>
+        </div>
+        <p class="muted small">Geldt voor COM-poorten, TCP en het toetsenbord. Onzichtbare tekens zoals GS (in GS1-codes) gaan ongewijzigd mee.</p>
+
+        <h2>Programma</h2>
+        <div class="fields always">
+          <label class="check"><input type="checkbox" data-set="autostart"> Starten met Windows</label>
+          <label class="check"><input type="checkbox" data-set="startHidden"> Starten in het systeemvak</label>
+          <label class="check"><input type="checkbox" data-set="network"> TCP en WebSocket ook bereikbaar vanaf andere computers</label>
+        </div>
+        <p class="muted small" id="version"></p>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="qrcode.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

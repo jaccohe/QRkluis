@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draait de platformonafhankelijke onderdelen (USB/IP-apparaat, TCP, WebSocket) los van Windows,
+       zodat test_core.py ze kan testen. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../QRkluisOntvanger/Core/*.cs" />
+  </ItemGroup>
+</Project>

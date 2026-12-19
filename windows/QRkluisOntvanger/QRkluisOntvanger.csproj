@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- .NET Framework 4.8 zit in elke Windows 10/11: niets extra te installeren, kleine download. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <AssemblyName>QRkluisOntvanger</AssemblyName>
+    <RootNamespace>QRkluisOntvanger</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <Product>QRkluis Ontvanger</Product>
+    <Company>QRkluis</Company>
+    <Description>Ontvangt scans van QRkluis op je telefoon en stuurt ze naar een COM-poort, het toetsenbord, TCP of WebSocket.</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Rechtstreeks verwijzen i.p.v. UseWindowsForms, zodat het ook buiten Windows bouwt (controle in tests). -->
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+
+  <!-- De webpagina in het venster, plus Trystero en de QR-maker uit de webapp zelf. -->
+  <ItemGroup>
+    <Content Include="web\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\vendor\trystero.js" Link="web\trystero.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\vendor\trystero.LICENSE" Link="web\trystero.LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\icons\icon-192.png" Link="web\icon.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\vendor\qrcode.js" Link="web\qrcode.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="app.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
