@@ -263,6 +263,7 @@
         <button type="button" class="icon-btn help-btn small-help" data-help="decoder" aria-label="Uitleg Ontleden">?</button>
         <button type="button" id="btn-dec-close" class="icon-btn" aria-label="Sluiten">✕</button>
       </div>
+      <p id="dec-back" hidden><button type="button" id="btn-dec-back" class="link-btn">← Terug naar de hele code</button></p>
       <div id="dec-unpack" class="unpack-box" hidden>
         <p class="unpack-head"><span id="dec-unpack-title"></span> <span id="dec-unpack-steps" class="unpack-steps"></span></p>
         <pre id="dec-unpack-hex" class="content raw" hidden></pre>
@@ -475,7 +476,7 @@
           <ul>
             <li><b>Ruwe inhoud</b>: de volledige tekst. Onzichtbare tekens staan in een oranje blokje (bijv. <span class="ctrl">GS</span>), scheidingstekens in kleur. Zet <b>Toon als hex</b> aan voor de bytes.</li>
             <li><b>Bekende codes</b> worden vanzelf uitgelezen: webadressen met parameters, wifi, visitekaartjes (vCard, MECARD), agenda-afspraken, betaalverzoeken (SEPA, met IBAN-controle), e-mail, sms, locaties en JSON.</li>
-            <li><b>Gecodeerde inhoud</b> wordt vanzelf uitgepakt: Base64, hex, Base45 (zoals HC1-certificaten), URL-codering (<code>%20</code>) en gecomprimeerde data (gzip, zlib/deflate), ook meerdere lagen achter elkaar. Met <b>Origineel tonen</b> zie je de gecodeerde tekst. Bij Splitsing aanpassen kies je zelf een methode met <b>Decoderen / uitpakken</b>.</li>
+            <li><b>Gecodeerde inhoud</b> wordt vanzelf uitgepakt: Base64, hex, Base45 (zoals HC1-certificaten), URL-codering (<code>%20</code>) en gecomprimeerde data (gzip, zlib/deflate), ook meerdere lagen achter elkaar. Is maar één veld gecodeerd, dan zie je de uitgepakte waarde onder dat veld, met <b>Ontleed</b> om die verder te bekijken. Met <b>Origineel tonen</b> zie je de gecodeerde tekst. Bij Splitsing aanpassen kies je zelf een methode met <b>Decoderen / uitpakken</b>.</li>
             <li><b>Splitsing aanpassen</b> (ingeklapt onder de velden): automatisch herkend, een bekend teken, een eigen teken, of <b>meerdere tekens tegelijk</b>. Komen er meerdere scheidingstekens in voor, zoals <code>|</code> en <code>;</code>, dan splitst de app vanzelf op allebei.</li>
             <li><b>GS1</b>: productcodes (GTIN, batch, vervaldatum) worden vanzelf uitgelezen.</li>
             <li><b>Sleutel/waarde-teken</b>: splitst elk veld in een naam en waarde, bijv. <code>naam=waarde</code>.</li>

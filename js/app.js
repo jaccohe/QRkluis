@@ -813,6 +813,54 @@
     list.classList.toggle('compact', $('#dec-compact').checked);
     $('#dec-settings-sum').textContent = '· ' + settingsSummary(mode, ranking, end);
     applyDecFilter();
+    unpackFields(fields);
+  }
+
+  // Velden die zelf gecodeerd zijn (bijv. ORD123|H4sI…|Utrecht): uitpakken en onder het veld tonen.
+  let unpackRun = 0;
+  async function unpackFields(fields) {
+    const run = ++unpackRun;
+    if (fields.length < 2) return;
+    const rows = document.querySelectorAll('#dec-fields .dec-field');
+    let found = 0;
+    for (let i = 0; i < fields.length; i++) {
+      const value = fields[i].value || '';
+      if (value.length < 8) continue;
+      const r = await Unpack.auto(value);
+      if (run !== unpackRun) return;
+      if (!r || !rows[i]) continue;
+      found++;
+      rows[i].appendChild(decodedRow(r));
+    }
+    if (found && run === unpackRun) {
+      const info = $('#dec-info');
+      info.textContent += ' ' + (found === 1 ? '1 veld is' : found + ' velden zijn') + ' uitgepakt.';
+    }
+  }
+
+  function decodedRow(r) {
+    const box = document.createElement('div');
+    box.className = 'dec-decoded';
+    const head = document.createElement('div');
+    head.className = 'dec-decoded-head';
+    head.textContent = '🔓 ' + r.steps.map(Unpack.stepLabel).join(' → ');
+    const val = document.createElement('div');
+    val.className = 'dec-decoded-value';
+    const text = r.text !== undefined ? r.text : Unpack.hexOf(r.bytes);
+    if (r.text !== undefined) renderTokens(val, text); else val.textContent = Unpack.hexOf(r.bytes, 200);
+    const actions = document.createElement('div');
+    actions.className = 'row wrap';
+    const copyBtn = smallBtn(r.text !== undefined ? 'Kopieer' : 'Kopieer hex', (e) => { e.stopPropagation(); copy(text); });
+    actions.appendChild(copyBtn);
+    if (r.text !== undefined) {
+      actions.appendChild(smallBtn('Ontleed', (e) => {
+        e.stopPropagation();
+        const back = { content: dec.unpack ? dec.unpack.original : dec.content };
+        openDecoder(r.text, { unpack: null, back });
+      }));
+    }
+    box.append(head, val, actions);
+    return box;
   }
 
   const COPY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>';
@@ -938,6 +986,8 @@
       dec.unpack = r ? { original: content, steps: r.steps, text: r.text, bytes: r.bytes, showing: r.text !== undefined ? 'decoded' : 'original' } : null;
     }
     if (dec.unpack && dec.unpack.showing === 'decoded') content = dec.unpack.text;
+    dec.back = opts.back || null;
+    $('#dec-back').hidden = !dec.back;
     renderUnpack();
     dec.content = content;
     dec.templates = await DB.templates();
@@ -1015,6 +1065,8 @@
     const u = dec.unpack;
     sel.value = !u ? 'auto' : u.manual ? u.manual : u.showing === 'original' && u.text !== undefined ? 'none' : 'auto';
   }
+
+  $('#btn-dec-back').addEventListener('click', () => dec.back && openDecoder(dec.back.content));
 
   $('#btn-unpack-toggle').addEventListener('click', () => {
     const u = dec.unpack;

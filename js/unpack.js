@@ -121,7 +121,8 @@
         if (r) return r;
       }
     }
-    if (/^[0-9a-fA-F\s:]+$/.test(s) && s.replace(/[\s:]/g, '').length >= 8) {
+    // Alleen cijfers is bijna altijd een nummer, geen hex.
+    if (/^[0-9a-fA-F\s:]+$/.test(s) && !/^[\d\s:]+$/.test(s) && s.replace(/[\s:]/g, '').length >= 8) {
       const b = fromHex(s);
       if (b) {
         const r = await finishBytes(b, ['hex']);
