@@ -508,3 +508,11 @@ mark.hl { background: #fde68a; color: inherit; border-radius: 2px; }
 .dec-fields.compact .dec-copy svg { width: 17px; height: 17px; }
 .seg { border-radius: 3px; transition: background 0.15s; }
 .seg.on { background: #fde68a; color: #1f1300; box-shadow: 0 0 0 2px #fde68a; }
+
+/* Uitpakken van gecodeerde inhoud */
+.unpack-box { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.unpack-box[hidden] { display: none; }
+.unpack-head { margin: 0; font-size: 0.9rem; font-weight: 600; }
+.unpack-steps { font-weight: 700; color: var(--accent); }
+.unpack-box .row { gap: 8px; }
+.unpack-box .btn { min-height: 34px; padding: 4px 12px; font-size: 0.85rem; }

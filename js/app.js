@@ -926,8 +926,20 @@
     }
   }
 
-  async function openDecoder(content) {
-    dec.content = content || '';
+  // Gecodeerde of gecomprimeerde inhoud: eerst uitpakken (tenzij het origineel gevraagd is).
+  // dec.unpack = { original, steps, text?, bytes?, showing: 'decoded' | 'original' }
+  async function openDecoder(content, opts) {
+    opts = opts || {};
+    content = content || '';
+    if (opts.unpack !== undefined) {
+      dec.unpack = opts.unpack;
+    } else {
+      const r = await Unpack.auto(content);
+      dec.unpack = r ? { original: content, steps: r.steps, text: r.text, bytes: r.bytes, showing: r.text !== undefined ? 'decoded' : 'original' } : null;
+    }
+    if (dec.unpack && dec.unpack.showing === 'decoded') content = dec.unpack.text;
+    renderUnpack();
+    dec.content = content;
     dec.templates = await DB.templates();
     dec.known = Decoder.parseKnown(dec.content);
     const gs1 = Decoder.parseGs1(dec.content);
@@ -943,12 +955,14 @@
     } else {
       dec.template = null;
       // Volgorde: GS1, een bekende soort code, meerdere scheidingstekens, één scheidingsteken.
-      const multi = gs1 || dec.known ? [] : Decoder.detectSeparators(dec.content);
+      // Gecodeerde inhoud die niet uitgepakt getoond wordt, heeft geen zinnige splitsing.
+      const encoded = !!(dec.unpack && dec.unpack.showing === 'original');
+      const multi = gs1 || dec.known || encoded ? [] : Decoder.detectSeparators(dec.content);
       if (multi.length) renderMultiChips(multi.map((s) => s.id));
-      const endGuess = gs1 || dec.known ? '' : Decoder.detectTerminator(dec.content);
+      const endGuess = gs1 || dec.known || encoded ? '' : Decoder.detectTerminator(dec.content);
       // Alleen als eindteken gebruiken als er echt gesplitst wordt.
       if (endGuess && (multi.length || Decoder.detectSeparator(dec.content.slice(0, -1)))) $('#dec-end').value = escapeSep(endGuess);
-      $('#dec-sep').value = gs1 ? 'gs1' : dec.known ? 'known' : multi.length ? 'multi' : 'auto';
+      $('#dec-sep').value = encoded ? 'none' : gs1 ? 'gs1' : dec.known ? 'known' : multi.length ? 'multi' : 'auto';
       renderDecoder([]);
       if (multi.length) $('#dec-info').textContent = 'Vanzelf herkend: ' + $('#dec-info').textContent;
       fillTemplateSelect();
@@ -965,6 +979,65 @@
     stopCamera();
     if (!decDialog.open) decDialog.showModal();
   }
+
+  function renderUnpack() {
+    const u = dec.unpack;
+    const box = $('#dec-unpack');
+    box.hidden = !u;
+    fillUnpackSelect();
+    if (!u) return;
+    const steps = u.steps.map(Unpack.stepLabel).join(' → ');
+    $('#dec-unpack-steps').textContent = steps;
+    const hexEl = $('#dec-unpack-hex');
+    hexEl.hidden = !u.bytes;
+    $('#btn-unpack-copy').hidden = !u.bytes;
+    const toggle = $('#btn-unpack-toggle');
+    toggle.hidden = !!u.bytes;
+    box.classList.toggle('binary', !!u.bytes);
+    if (u.bytes) {
+      $('#dec-unpack-title').textContent = 'Uitgepakt naar binaire data (' + u.bytes.length + ' bytes):';
+      hexEl.textContent = Unpack.hexOf(u.bytes, 400);
+    } else if (u.showing === 'decoded') {
+      $('#dec-unpack-title').textContent = '🔓 Uitgepakt:';
+      toggle.textContent = 'Origineel tonen';
+    } else {
+      $('#dec-unpack-title').textContent = '🔒 Gecodeerde inhoud:';
+      toggle.textContent = 'Uitpakken';
+    }
+  }
+
+  function fillUnpackSelect() {
+    const sel = $('#dec-unpack-method');
+    sel.textContent = '';
+    sel.add(new Option('Automatisch', 'auto'));
+    sel.add(new Option('Niet uitpakken', 'none'));
+    for (const m of Unpack.METHODS) sel.add(new Option(m.label, m.id));
+    const u = dec.unpack;
+    sel.value = !u ? 'auto' : u.manual ? u.manual : u.showing === 'original' && u.text !== undefined ? 'none' : 'auto';
+  }
+
+  $('#btn-unpack-toggle').addEventListener('click', () => {
+    const u = dec.unpack;
+    if (!u || u.bytes) return;
+    openDecoder(u.original, { unpack: { ...u, showing: u.showing === 'decoded' ? 'original' : 'decoded' } });
+  });
+  $('#btn-unpack-copy').addEventListener('click', () => dec.unpack && dec.unpack.bytes && copy(Unpack.hexOf(dec.unpack.bytes)));
+  $('#dec-unpack-method').addEventListener('change', async () => {
+    const method = $('#dec-unpack-method').value;
+    const original = dec.unpack ? dec.unpack.original : dec.content;
+    if (method === 'auto') { openDecoder(original); return; }
+    if (method === 'none') {
+      openDecoder(original, { unpack: dec.unpack && dec.unpack.text !== undefined ? { ...dec.unpack, showing: 'original' } : null });
+      return;
+    }
+    const r = await Unpack.manual(original, method);
+    if (!r) {
+      toast('Uitpakken als ' + Unpack.stepLabel(method) + ' lukt niet');
+      fillUnpackSelect();
+      return;
+    }
+    openDecoder(original, { unpack: { original, steps: r.steps, text: r.text, bytes: r.bytes, manual: method, showing: r.text !== undefined ? 'decoded' : 'original' } });
+  });
 
   $('#dec-sep').addEventListener('change', () => renderDecoder());
   $('#dec-custom').addEventListener('input', () => renderDecoder());

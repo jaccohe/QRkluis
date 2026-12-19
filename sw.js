@@ -17,6 +17,7 @@ const ASSETS = [
   'js/db.js',
   'js/qr.js',
   'js/decoder.js',
+  'js/unpack.js',
   'js/link.js',
   'vendor/qrcode.js',
   'vendor/jsQR.js',

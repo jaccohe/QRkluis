@@ -41,7 +41,7 @@ Het versienummer staat op twee plekken die gelijk moeten blijven: `js/version.js
 
 | Versie | Wijzigingen |
 | --- | --- |
-| 1.12.0 | Ontleden verbeterd: herkent vanzelf webadressen (met parameters), wifi, visitekaartjes (vCard/MECARD), agenda-afspraken, betaalverzoeken (SEPA, met IBAN-controle), e-mail, sms, locaties en JSON; herkent meerdere scheidingstekens tegelijk; velden staan bovenaan met instellingen en sjabloon ingeklapt; tik op een veld om het in de ruwe inhoud op te lichten |
+| 1.12.0 | Ontleden verbeterd: pakt gecodeerde en gecomprimeerde inhoud vanzelf uit (Base64, hex, Base45/HC1, URL-codering, gzip, zlib/deflate, ook in lagen); herkent vanzelf webadressen (met parameters), wifi, visitekaartjes (vCard/MECARD), agenda-afspraken, betaalverzoeken (SEPA, met IBAN-controle), e-mail, sms, locaties en JSON; herkent meerdere scheidingstekens tegelijk; velden staan bovenaan met instellingen en sjabloon ingeklapt; tik op een veld om het in de ruwe inhoud op te lichten |
 | 1.11.0 | Scans van je telefoon direct naar QRkluis op je computer sturen: koppelen via een QR-code, versleuteld rechtstreeks tussen de apparaten (Trystero/WebRTC), controlecode, alleen het gekoppelde apparaat wordt geaccepteerd, uitleg in het helpmenu |
 | 1.10.0 | Helpmenu: knop ? rechtsboven met uitleg over alle onderdelen, met zoeken; ook een ? bij Ontleden, de sjablooneditor en Gegevens aanpassen |
 | 1.9.0 | Gegevens aanpassen: past een gescande of opgeslagen code op een sjabloon, dan pas je de waarden aan in een eenvoudig formulier met groepen, zonder sjablooninstellingen; opslaan over de bestaande code of als nieuwe. Opgeslagen sjablonen staan nu direct na het openen van de app bij Maken |
