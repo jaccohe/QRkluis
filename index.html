@@ -263,70 +263,94 @@
         <button type="button" class="icon-btn help-btn small-help" data-help="decoder" aria-label="Uitleg Ontleden">?</button>
         <button type="button" id="btn-dec-close" class="icon-btn" aria-label="Sluiten">✕</button>
       </div>
+      <p id="dec-back" hidden><button type="button" id="btn-dec-back" class="link-btn">← Terug naar de hele code</button></p>
+      <div id="dec-unpack" class="unpack-box" hidden>
+        <p class="unpack-head"><span id="dec-unpack-title"></span> <span id="dec-unpack-steps" class="unpack-steps"></span></p>
+        <pre id="dec-unpack-hex" class="content raw" hidden></pre>
+        <div class="row wrap">
+          <button type="button" id="btn-unpack-toggle" class="btn ghost small-btn"></button>
+          <button type="button" id="btn-unpack-copy" class="btn ghost small-btn" hidden>Hex kopiëren</button>
+        </div>
+      </div>
       <details id="dec-raw-box" class="raw-box">
         <summary>Ruwe inhoud <span id="dec-raw-len" class="muted small"></span></summary>
         <div class="raw-body">
           <label class="check small"><input id="dec-hex" type="checkbox"> Toon als hex</label>
           <pre id="dec-raw" class="content raw"></pre>
-          <p class="muted small">Onzichtbare tekens staan in een gekleurd blokje, zoals <span class="ctrl">GS</span>.</p>
+          <p class="muted small">Tik op een veld hieronder om het hier op te lichten.</p>
         </div>
       </details>
-      <div class="dec-options">
-        <label class="field">
-          <span>Splitsen op</span>
-          <select id="dec-sep" class="input"></select>
-        </label>
-        <label class="field" id="dec-custom-wrap" hidden>
-          <span>Eigen scheidingsteken</span>
-          <input id="dec-custom" class="input mono" maxlength="20" placeholder="bijv. :: of \x1D">
-        </label>
-        <div class="field" id="dec-multi-wrap" hidden>
-          <span>Splitsen op al deze tekens</span>
-          <div id="dec-multi" class="chips"></div>
-          <input id="dec-multi-custom" class="input mono" maxlength="60" placeholder="Eigen tekens, bijv. |;#" aria-label="Eigen scheidingstekens">
-          <p class="muted small">Typ ze achter elkaar: elk teken telt apart (<code>|;#</code> = drie tekens). Is een scheiding langer dan één teken, zet dan spaties ertussen (<code>:: ;; ##</code>). Onzichtbare tekens typ je als <code>\x1D</code> (GS), <code>\t</code> (tab) of <code>\n</code> (nieuwe regel).</p>
-        </div>
-        <label class="field" id="dec-kv-wrap">
-          <span>Sleutel/waarde-teken</span>
-          <input id="dec-kv" class="input mono" maxlength="5" placeholder="bijv. = of :">
-        </label>
-        <label class="field" id="dec-end-wrap">
-          <span>Eindteken (optioneel)</span>
-          <input id="dec-end" class="input mono" maxlength="20" placeholder="bijv. # of \x04">
-        </label>
+      <div class="dec-summary">
+        <span id="dec-kind" class="dec-kind" hidden></span>
+        <p id="dec-info" class="muted small"></p>
       </div>
-      <p id="dec-info" class="muted small"></p>
       <p id="dec-end-info" class="end-info" hidden></p>
       <div id="dec-tools" class="dec-tools" hidden>
         <input id="dec-filter" type="search" class="input" placeholder="Zoek in velden…" aria-label="Zoek in velden">
-        <div class="row wrap">
+        <div class="row wrap dec-checks">
           <label class="check small"><input id="dec-compact" type="checkbox"> Compacte tabel</label>
           <label class="check small"><input id="dec-hide-empty" type="checkbox"> Lege velden verbergen</label>
         </div>
       </div>
       <ol id="dec-fields" class="dec-fields"></ol>
       <p id="dec-filter-info" class="muted small" hidden></p>
-      <div class="card dec-template">
-        <label class="field">
-          <span>Sjabloon</span>
-          <select id="dec-template" class="input"></select>
-        </label>
-        <label class="field">
-          <span>Naam van het sjabloon</span>
-          <input id="dec-tname" class="input" maxlength="60" placeholder="bijv. Pakketlabel magazijn">
-        </label>
-        <label class="field">
-          <span>Alleen als de inhoud begint met (optioneel)</span>
-          <input id="dec-prefix" class="input mono" maxlength="40" placeholder="bijv. PKG|">
-        </label>
-        <p class="muted small">Een sjabloon onthoudt het scheidingsteken en de veldnamen. Codes met dezelfde opbouw worden daarna vanzelf zo ontleed.</p>
-        <div class="row wrap">
-          <button type="button" id="btn-dec-save" class="btn primary">Sjabloon opslaan</button>
-          <button type="button" id="btn-dec-copy" class="btn ghost">Velden kopiëren</button>
-          <button type="button" id="btn-dec-fill" class="btn ghost" hidden>Gegevens aanpassen</button>
-          <button type="button" id="btn-dec-delete" class="btn ghost danger" hidden>Sjabloon verwijderen</button>
-        </div>
+      <div class="row wrap">
+        <button type="button" id="btn-dec-copy" class="btn ghost">Alle velden kopiëren</button>
+        <button type="button" id="btn-dec-fill" class="btn primary" hidden>Gegevens aanpassen</button>
       </div>
+      <details id="dec-settings" class="raw-box dec-settings">
+        <summary>Splitsing aanpassen <span id="dec-settings-sum" class="muted small"></span></summary>
+        <div class="dec-options">
+          <label class="field">
+            <span>Decoderen / uitpakken</span>
+            <select id="dec-unpack-method" class="input"></select>
+          </label>
+          <label class="field">
+            <span>Splitsen op</span>
+            <select id="dec-sep" class="input"></select>
+          </label>
+          <label class="field" id="dec-custom-wrap" hidden>
+            <span>Eigen scheidingsteken</span>
+            <input id="dec-custom" class="input mono" maxlength="20" placeholder="bijv. :: of \x1D">
+          </label>
+          <div class="field" id="dec-multi-wrap" hidden>
+            <span>Splitsen op al deze tekens</span>
+            <div id="dec-multi" class="chips"></div>
+            <input id="dec-multi-custom" class="input mono" maxlength="60" placeholder="Eigen tekens, bijv. |;#" aria-label="Eigen scheidingstekens">
+            <p class="muted small">Typ ze achter elkaar: elk teken telt apart (<code>|;#</code> = drie tekens). Is een scheiding langer dan één teken, zet dan spaties ertussen (<code>:: ;; ##</code>). Onzichtbare tekens typ je als <code>\x1D</code> (GS), <code>\t</code> (tab) of <code>\n</code> (nieuwe regel).</p>
+          </div>
+          <label class="field" id="dec-kv-wrap">
+            <span>Sleutel/waarde-teken</span>
+            <input id="dec-kv" class="input mono" maxlength="5" placeholder="bijv. = of :">
+          </label>
+          <label class="field" id="dec-end-wrap">
+            <span>Eindteken (optioneel)</span>
+            <input id="dec-end" class="input mono" maxlength="20" placeholder="bijv. # of \x04">
+          </label>
+        </div>
+      </details>
+      <details id="dec-tpl-box" class="raw-box dec-template">
+        <summary>Sjabloon <span id="dec-tpl-sum" class="muted small"></span></summary>
+        <div class="dec-tpl-body">
+          <label class="field">
+            <span>Sjabloon</span>
+            <select id="dec-template" class="input"></select>
+          </label>
+          <label class="field">
+            <span>Naam van het sjabloon</span>
+            <input id="dec-tname" class="input" maxlength="60" placeholder="bijv. Pakketlabel magazijn">
+          </label>
+          <label class="field">
+            <span>Alleen als de inhoud begint met (optioneel)</span>
+            <input id="dec-prefix" class="input mono" maxlength="40" placeholder="bijv. PKG|">
+          </label>
+          <p class="muted small">Een sjabloon onthoudt het scheidingsteken en de veldnamen. Codes met dezelfde opbouw worden daarna vanzelf zo ontleed.</p>
+          <div class="row wrap">
+            <button type="button" id="btn-dec-save" class="btn primary">Sjabloon opslaan</button>
+            <button type="button" id="btn-dec-delete" class="btn ghost danger" hidden>Sjabloon verwijderen</button>
+          </div>
+        </div>
+      </details>
     </div>
   </dialog>
 
@@ -451,10 +475,12 @@
           <p>Ontleden laat zien hoe de data in een code is opgebouwd. Handig voor codes van eigen toepassingen, waarbij velden met bepaalde tekens zijn gescheiden.</p>
           <ul>
             <li><b>Ruwe inhoud</b>: de volledige tekst. Onzichtbare tekens staan in een oranje blokje (bijv. <span class="ctrl">GS</span>), scheidingstekens in kleur. Zet <b>Toon als hex</b> aan voor de bytes.</li>
-            <li><b>Splitsen op</b>: automatisch herkend, een bekend teken, een eigen teken, of <b>meerdere tekens tegelijk</b>.</li>
+            <li><b>Bekende codes</b> worden vanzelf uitgelezen: webadressen met parameters, wifi, visitekaartjes (vCard, MECARD), agenda-afspraken, betaalverzoeken (SEPA, met IBAN-controle), e-mail, sms, locaties en JSON.</li>
+            <li><b>Gecodeerde inhoud</b> wordt vanzelf uitgepakt: Base64, hex, Base45 (zoals HC1-certificaten), URL-codering (<code>%20</code>) en gecomprimeerde data (gzip, zlib/deflate), ook meerdere lagen achter elkaar. Is maar één veld gecodeerd, dan zie je de uitgepakte waarde onder dat veld, met <b>Ontleed</b> om die verder te bekijken. Met <b>Origineel tonen</b> zie je de gecodeerde tekst. Bij Splitsing aanpassen kies je zelf een methode met <b>Decoderen / uitpakken</b>.</li>
+            <li><b>Splitsing aanpassen</b> (ingeklapt onder de velden): automatisch herkend, een bekend teken, een eigen teken, of <b>meerdere tekens tegelijk</b>. Komen er meerdere scheidingstekens in voor, zoals <code>|</code> en <code>;</code>, dan splitst de app vanzelf op allebei.</li>
             <li><b>GS1</b>: productcodes (GTIN, batch, vervaldatum) worden vanzelf uitgelezen.</li>
             <li><b>Sleutel/waarde-teken</b>: splitst elk veld in een naam en waarde, bijv. <code>naam=waarde</code>.</li>
-            <li>Geef velden een <b>naam</b> en tik op <b>Kopieer</b> naast een veld om alleen die waarde te kopiëren.</li>
+            <li>Geef velden een <b>naam</b> en tik op het kopieer-icoon naast een veld om alleen die waarde te kopiëren. Tik op een veld om het in de ruwe inhoud op te lichten.</li>
           </ul>
           <p>Bij veel velden helpen <b>Zoek in velden</b>, <b>Compacte tabel</b> en <b>Lege velden verbergen</b>.</p>
         </details>
@@ -607,6 +633,7 @@
   <script src="js/db.js"></script>
   <script src="js/qr.js"></script>
   <script src="js/decoder.js"></script>
+  <script src="js/unpack.js"></script>
   <script src="js/link.js"></script>
   <script src="js/app.js"></script>
 </body>
