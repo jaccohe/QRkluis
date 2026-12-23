@@ -19,7 +19,7 @@ export const RELAYS = [
   'wss://relay.primal.net',
   'wss://relay.snort.social',
   'wss://relay.nostr.net',
-  'wss://nostr-pub.wellorder.net',
+  'wss://yabu.me',
   'wss://relay.ditto.pub',
   'wss://nostr.data.haus',
 ];
