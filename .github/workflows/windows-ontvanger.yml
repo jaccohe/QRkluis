@@ -3,10 +3,10 @@ name: Windows-programma (QRkluis Ontvanger)
 on:
   push:
     branches: [main]
-    paths: ['windows/**', 'vendor/trystero.js', 'vendor/qrcode.js', 'js/link.js', '.github/workflows/windows-ontvanger.yml']
+    paths: ['windows/**', 'vendor/trystero.js', 'vendor/qrcode.js', 'js/link.js', 'js/relay.js', 'vendor/secp256k1.js', '.github/workflows/windows-ontvanger.yml']
     tags: ['ontvanger-v*']
   pull_request:
-    paths: ['windows/**', 'vendor/trystero.js', 'vendor/qrcode.js', 'js/link.js', '.github/workflows/windows-ontvanger.yml']
+    paths: ['windows/**', 'vendor/trystero.js', 'vendor/qrcode.js', 'js/link.js', 'js/relay.js', 'vendor/secp256k1.js', '.github/workflows/windows-ontvanger.yml']
   workflow_dispatch:
 
 permissions:
@@ -35,6 +35,10 @@ jobs:
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install playwright@1 >/dev/null
           npx playwright install --with-deps chromium
           cd "$GITHUB_WORKSPACE" && NODE_PATH=/tmp/pw/node_modules node windows/tests/test_pairing.mjs "$GITHUB_WORKSPACE" /tmp/app/web
+          NODE_PATH=/tmp/pw/node_modules node windows/tests/test_pairing.mjs --server "$GITHUB_WORKSPACE" /tmp/app/web
+      - name: Echte servers (relays) proberen, ter informatie
+        continue-on-error: true
+        run: node windows/tests/test_live_relays.mjs
 
   build:
     name: Bouwen en testen op Windows

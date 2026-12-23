@@ -11,7 +11,7 @@
     <RootNamespace>QRkluisOntvanger</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>QRkluis Ontvanger</Product>
     <Company>QRkluis</Company>
     <Description>Ontvangt scans van QRkluis op je telefoon en stuurt ze naar een COM-poort, het toetsenbord, TCP of WebSocket.</Description>
@@ -34,6 +34,9 @@
   <ItemGroup>
     <Content Include="web\**\*" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\vendor\trystero.js" Link="web\trystero.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\js\relay.js" Link="web\js\relay.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\vendor\secp256k1.js" Link="web\vendor\secp256k1.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\vendor\secp256k1.LICENSE" Link="web\vendor\secp256k1.LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\vendor\trystero.LICENSE" Link="web\trystero.LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\icons\icon-192.png" Link="web\icon.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\vendor\qrcode.js" Link="web\qrcode.js" CopyToOutputDirectory="PreserveNewest" />

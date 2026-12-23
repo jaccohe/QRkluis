@@ -33,6 +33,9 @@
             <li>Scan deze code en tik op <b>Koppelen met computer</b>.</li>
           </ol>
           <p class="muted small">Laat deze code niet aan anderen zien: wie hem als eerste scant, wordt gekoppeld.</p>
+          <p id="pair-error" class="small"></p>
+          <label class="check"><input type="checkbox" id="link-server"> <span>Koppelen via een server (als het netwerk op kantoor een directe verbinding blokkeert)</span></label>
+          <p class="muted small">De scans gaan dan versleuteld via openbare servers op internet; die kunnen ze niet lezen. Controleer voor je werk of dat mag. De koppelcode verandert als je dit aan- of uitzet.</p>
         </div>
         <div id="paired" hidden>
           <p id="link-status" class="status"></p>
@@ -40,6 +43,7 @@
           <p class="muted small">Elke scan op je telefoon komt hier binnen en gaat naar de uitvoer die je rechts aanzet.</p>
           <div class="row">
             <button type="button" id="btn-retry" class="btn primary" hidden>Opnieuw verbinden</button>
+            <button type="button" id="btn-server" class="btn ghost" hidden>Koppelen via een server</button>
             <button type="button" id="btn-new" class="btn ghost">Andere telefoon koppelen</button>
             <button type="button" id="btn-forget" class="btn ghost danger">Ontkoppelen</button>
           </div>
