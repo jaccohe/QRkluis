@@ -1,6 +1,7 @@
 // QRkluis Ontvanger: koppelt met QRkluis op de telefoon (zelfde koppelcode en protocol als
 // js/link.js in de webapp, rol "computer") en geeft elke scan door aan het Windows-programma.
 import { joinRoom } from './trystero.js';
+import { joinRelay } from './js/relay.js';
 
 const PREFIX = 'QRKLUIS:KOPPEL:1:';
 const STORE_KEY = 'qrkluis-ontvanger-koppeling';
@@ -65,7 +66,7 @@ function randomToken(bytes) {
   const a = crypto.getRandomValues(new Uint8Array(bytes));
   return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-const pairCode = () => (state ? PREFIX + state.room + ':' + state.pass : '');
+const pairCode = () => (state ? PREFIX + state.room + ':' + state.pass + (state.server ? ':server' : '') : '');
 
 async function makeCheckCode(a, b) {
   const data = new TextEncoder().encode([a, b].sort().join('|'));
@@ -84,7 +85,8 @@ async function connect() {
   const mySeq = ++joinSeq;
   setStatus('connecting');
   try {
-    room = joinRoom({ appId: APP_ID, password: state.pass }, state.room);
+    // Rechtstreeks (WebRTC), of via een server als het netwerk dat blokkeert en de gebruiker daarvoor kiest.
+    room = (state.server ? joinRelay : joinRoom)({ appId: APP_ID, password: state.pass }, state.room);
     scanAction = room.makeAction('scan', { kind: 'request' });
     helloAction = room.makeAction('hello');
     const thisRoom = room;
@@ -122,8 +124,8 @@ async function connect() {
       setStatus('waiting');
     });
     room.onError((err) => {
-      if (err.code === 'relay-failed') setStatus('error', 'Geen contact met de koppelservers. Controleer de internetverbinding.');
-      else if (err.code === 'peer-connect-failed' && status !== 'connected') setStatus('error', 'Een directe verbinding lukt niet op dit netwerk. Probeer op de telefoon bijvoorbeeld mobiele data.');
+      if (err.code === 'relay-failed') setStatus('error', 'Geen contact met de koppelservers. Controleer de internetverbinding; op kantoor kan de firewall ze ook blokkeren.');
+      else if (err.code === 'peer-connect-failed' && status !== 'connected') setStatus('error', 'Een directe verbinding lukt niet op dit netwerk. Kies hieronder Koppelen via een server.');
     });
 
     const self = await room.getSelf();
@@ -143,8 +145,8 @@ async function disconnect() {
   status = 'off';
 }
 
-async function startPairing() {
-  state = { v: 1, room: randomToken(16), pass: randomToken(24), peer: null, at: Date.now() };
+async function startPairing(server) {
+  state = { v: 1, server: !!server, room: randomToken(16), pass: randomToken(24), peer: null, at: Date.now() };
   save();
   await connect();
 }
@@ -158,7 +160,7 @@ async function forget() {
 
 function statusLabel() {
   switch (status) {
-    case 'connected': return 'Verbonden met je telefoon';
+    case 'connected': return 'Verbonden met je telefoon' + (state.server ? ' (via server)' : '');
     case 'connecting': return 'Verbinden…';
     case 'waiting': return 'Wacht op je telefoon… Open QRkluis op je telefoon.';
     case 'offline': return 'Geen internet';
@@ -172,6 +174,9 @@ function renderLink() {
   $('#none').hidden = !!state;
   $('#pair').hidden = !pairing;
   $('#paired').hidden = !state || pairing;
+  $('#link-server').checked = !!state && !!state.server;
+  // Tijdens het koppelen is er geen statusregel: een fout toch laten zien.
+  $('#pair-error').textContent = pairing && status === 'error' ? errorText.replace('Kies hieronder', 'Zet hieronder aan:') : '';
   if (pairing && $('#qr').dataset.code !== pairCode()) {
     const q = qrcode(0, 'M');
     q.addData(pairCode());
@@ -185,6 +190,7 @@ function renderLink() {
     st.className = 'status ' + status;
     $('#link-check').hidden = status !== 'connected' || !checkCode;
     $('#link-check-code').textContent = checkCode;
+    $('#btn-server').hidden = !!state.server || status === 'connected';
     $('#btn-retry').hidden = !(status === 'error' || status === 'offline');
   }
 }
@@ -328,10 +334,14 @@ for (const e of inputs()) {
   const ev = e.type === 'checkbox' || e.tagName === 'SELECT' ? 'change' : 'change';
   e.addEventListener(ev, pushSettings);
 }
-$('#btn-start').addEventListener('click', startPairing);
+$('#btn-start').addEventListener('click', () => startPairing(false));
+$('#link-server').addEventListener('change', (e) => startPairing(e.target.checked));
+$('#btn-server').addEventListener('click', () => {
+  if (confirm('Opnieuw koppelen via een server? Je scant daarna met je telefoon een nieuwe koppelcode.')) startPairing(true);
+});
 $('#btn-retry').addEventListener('click', connect);
 $('#btn-new').addEventListener('click', () => {
-  if (confirm('Een andere telefoon koppelen? De huidige telefoon wordt dan vergeten.')) startPairing();
+  if (confirm('Een andere telefoon koppelen? De huidige telefoon wordt dan vergeten.')) startPairing(state && state.server);
 });
 $('#btn-forget').addEventListener('click', () => {
   if (confirm('Ontkoppelen? Je moet daarna opnieuw de koppelcode scannen.')) forget();

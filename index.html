@@ -384,7 +384,7 @@
         <button type="button" id="btn-link-close" class="icon-btn" aria-label="Sluiten">✕</button>
       </div>
       <div id="link-none">
-        <p>Scan met je telefoon en ontvang de code meteen in QRkluis op je computer. De scans gaan versleuteld rechtstreeks tussen je apparaten.</p>
+        <p>Scan met je telefoon en ontvang de code meteen in QRkluis op je computer. De scans gaan versleuteld rechtstreeks tussen je apparaten. Blokkeert je netwerk dat, zoals op kantoor, dan kan het ook via een server.</p>
         <ol class="small-list">
           <li>Open QRkluis op je computer en tik op <b>Deze computer ontvangt scans</b>.</li>
           <li>Scan de koppelcode die verschijnt met QRkluis op je telefoon en tik op <b>Koppelen met computer</b>.</li>
@@ -398,18 +398,30 @@
       <div id="link-pair" hidden>
         <div id="link-qr" class="qr-box big"></div>
         <p class="muted small">Scan deze code met QRkluis op je telefoon en tik op <strong>Koppelen met computer</strong>. Laat hem niet aan anderen zien: wie deze code als eerste scant, wordt gekoppeld.</p>
+        <label class="check"><input id="link-server" type="checkbox"> Koppelen via een server (als het netwerk op kantoor een directe verbinding blokkeert)</label>
+        <p class="muted small">De scans gaan dan versleuteld via openbare servers op internet; die kunnen ze niet lezen. Controleer voor je werk of dat mag. De koppelcode verandert als je dit aan- of uitzet.</p>
       </div>
       <div id="link-state" hidden>
         <p id="link-role"></p>
         <p id="link-status" class="link-status"></p>
+        <p id="link-via" class="muted small"></p>
         <p id="link-check" class="muted small" hidden>Controlecode: <b id="link-check-code" class="mono"></b>. Deze moet op beide apparaten hetzelfde zijn.</p>
         <label class="check" id="link-auto-wrap"><input id="link-auto" type="checkbox"> Elke scan direct naar de computer sturen</label>
         <label class="check" id="link-copy-wrap"><input id="link-copy" type="checkbox"> Ontvangen scans direct kopiëren</label>
         <div class="row wrap">
           <button type="button" id="btn-link-retry" class="btn primary" hidden>Opnieuw proberen</button>
+          <button type="button" id="btn-link-server" class="btn ghost" hidden>Koppelen via een server</button>
           <button type="button" id="btn-link-toggle" class="btn ghost">Verbinding verbreken</button>
           <button type="button" id="btn-link-new" class="btn ghost" hidden>Andere telefoon koppelen</button>
           <button type="button" id="btn-link-forget" class="btn ghost danger">Ontkoppelen</button>
+        </div>
+      </div>
+      <div class="net-test">
+        <button type="button" id="btn-net-test" class="btn ghost small">Verbinding testen</button>
+        <div id="net-result" aria-live="polite" hidden>
+          <ul id="net-rows" class="net-rows"></ul>
+          <p id="net-advice"></p>
+          <button type="button" id="btn-net-copy" class="btn ghost small" hidden>Uitslag kopiëren</button>
         </div>
       </div>
     </div>
@@ -536,8 +548,9 @@
           </ol>
           <p>Op de telefoon gaat elke scan dan vanzelf naar de computer. Zet <b>Elke scan direct naar de computer sturen</b> uit als je liever zelf op <b>Naar computer</b> tikt. Op de computer kun je ontvangen scans direct laten kopiëren.</p>
           <p>De koppeling blijft bewaard: open je de app later weer, dan verbindt hij vanzelf. Met <b>Verbinding verbreken</b> stop je tijdelijk, met <b>Ontkoppelen</b> vergeet het apparaat de koppeling.</p>
-          <p><b>Veiligheid</b>: de scans gaan versleuteld rechtstreeks tussen je apparaten (WebRTC). Voor het eerste contact gebruiken de apparaten openbare servers (Nostr-relays); die zien alleen dat twee apparaten elkaar zoeken en hun IP-adres, niet je scans. Dat verzoek is versleuteld met een lang wachtwoord uit de koppelcode. Alleen het eerste apparaat dat de koppelcode scant wordt geaccepteerd; elk ander apparaat wordt genegeerd. Laat de koppelcode dus niet aan anderen zien. Voor heel gevoelige codes kun je beter niet koppelen.</p>
-          <p>Lukt verbinden niet? Beide apparaten hebben internet nodig. Op sommige netwerken, zoals bedrijfsnetwerken, lukt een directe verbinding niet; probeer dan bijvoorbeeld mobiele data.</p>
+          <p><b>Veiligheid</b>: de scans gaan versleuteld rechtstreeks tussen je apparaten (WebRTC), tenzij je zelf voor een server kiest. Voor het eerste contact gebruiken de apparaten openbare servers (Nostr-relays); die zien alleen dat twee apparaten elkaar zoeken en hun IP-adres, niet je scans. Dat verzoek is versleuteld met een lang wachtwoord uit de koppelcode. Alleen het eerste apparaat dat de koppelcode scant wordt geaccepteerd; elk ander apparaat wordt genegeerd. Laat de koppelcode dus niet aan anderen zien. Voor heel gevoelige codes kun je beter niet koppelen.</p>
+          <p>Lukt verbinden niet? Beide apparaten hebben internet nodig. Op sommige netwerken, zoals op kantoor, blokkeert de firewall een directe verbinding. Zet dan op de computer onder de koppelcode <b>Koppelen via een server</b> aan (of kies die knop als je al gekoppeld bent) en scan de nieuwe code met je telefoon.</p>
+          <p><b>Via een server</b>: de scans gaan dan over een gewone beveiligde webverbinding via openbare servers (Nostr-relays). Ze zijn versleuteld met sleutels die alleen je twee apparaten hebben. De servers kunnen de scans niet lezen, maar zien wel je IP-adres, wanneer er iets wordt verstuurd en ongeveer hoeveel. Gebruik je dit voor je werk, controleer dan of je werkgever dat goed vindt. QRkluis schakelt nooit vanzelf over op een server. Met <b>Verbinding testen</b> zie je wat het netwerk blokkeert. Blokkeert de firewall ook deze servers, dan helpt alleen een ander netwerk, zoals de hotspot van je telefoon.</p>
         </details>
         <details id="help-backup" data-topic="backup">
           <summary>Back-up en overzetten</summary>

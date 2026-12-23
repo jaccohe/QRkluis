@@ -2,7 +2,7 @@
 
 Een Windows-programma dat scans van **QRkluis op je telefoon** ontvangt en doorstuurt naar andere programma's op de computer, alsof er een barcodescanner is aangesloten.
 
-Koppelen gaat net als in de webapp: het programma toont een koppelcode, die scan je met QRkluis op je telefoon (*Koppelen met computer*). Daarna gaat elke scan versleuteld rechtstreeks naar de computer (Trystero/WebRTC, dezelfde code als `js/link.js`).
+Koppelen gaat net als in de webapp: het programma toont een koppelcode, die scan je met QRkluis op je telefoon (*Koppelen met computer*). Daarna gaat elke scan versleuteld rechtstreeks naar de computer (Trystero/WebRTC, dezelfde code als `js/link.js`). Blokkeert het netwerk WebRTC, zoals op veel kantoren, zet dan onder de koppelcode *Koppelen via een server* aan. De scans gaan dan versleuteld over een gewone beveiligde webverbinding via openbare servers (`js/relay.js`). Controleer voor je werk of dat mag.
 
 ## Uitvoer
 
@@ -61,7 +61,8 @@ Het programma is een .NET Framework 4.8-programma (WinForms + WebView2). Het ven
 GitHub Actions ([`.github/workflows/windows-ontvanger.yml`](../.github/workflows/windows-ontvanger.yml)) bouwt het programma, haalt de nieuwste ondertekende usbip-win2-installatie op, maakt het installatieprogramma (Inno Setup, [`installer/`](installer/)) en test:
 
 - `tests/test_core.py`: de software-USB-adapter (USB/IP-protocol, descriptors, CDC-verzoeken, scans over meerdere USB-pakketten), TCP en WebSocket, tegen `tests/CoreHarness`.
-- `tests/test_pairing.mjs`: koppelen met de echte webapp als telefoon, scans versturen, controlecode, opnieuw verbinden en het weigeren van een ander apparaat (met nagebootste Nostr-relays).
+- `tests/test_pairing.mjs`: koppelen met de echte webapp als telefoon, scans versturen, controlecode, opnieuw verbinden en het weigeren van een ander apparaat (met nagebootste Nostr-relays). Met `--server` hetzelfde met WebRTC geblokkeerd, via een server.
+- `tests/test_live_relays.mjs`: probeert de echte relays uit `js/relay.js` één voor één met een verzonnen scan.
 - Op Windows: installeren zonder beheerdersrechten, en `QRkluisOntvanger.exe --selftest` (driver installeren, poort inpluggen, COM-poort openen, scan teruglezen).
 
 Een release maak je met een tag `ontvanger-v<versie>`, bijvoorbeeld `ontvanger-v1.0.0`.
@@ -70,5 +71,6 @@ Een release maak je met een tag `ontvanger-v<versie>`, bijvoorbeeld `ontvanger-v
 
 - [usbip-win2](https://github.com/vadimgrn/usbip-win2): BSD 2-Clause (bijgeleverd in `driver/`).
 - [Trystero](https://github.com/dmotz/trystero): MIT.
+- [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1): MIT.
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator): MIT.
 - USB-ID `1209:0001` is de test-ID van [pid.codes](https://pid.codes/1209/0001/).

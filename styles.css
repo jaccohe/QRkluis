@@ -524,3 +524,9 @@ mark.hl { background: #fde68a; color: inherit; border-radius: 2px; }
 .dec-decoded .btn { min-height: 28px; padding: 2px 10px; font-size: 0.78rem; }
 .dec-decoded .row { gap: 6px; }
 .dec-fields.compact .dec-decoded { grid-column: 2 / -1; grid-row: auto; }
+#link-pair .check { align-items: flex-start; }
+.net-test { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line, rgba(128, 128, 128, 0.3)); }
+.net-rows { list-style: none; margin: 12px 0; padding: 0; font-size: 0.92rem; }
+.net-rows li { padding: 3px 0; }
+.net-rows .ok { color: var(--accent); }
+.net-rows .bad { color: var(--danger); }

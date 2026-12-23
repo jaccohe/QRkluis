@@ -5,7 +5,7 @@
 // nooit een mix van oude en nieuwe bestanden ontstaat. Het versienummer staat
 // hier letterlijk, zodat sw.js bij elke release verandert en de browser de
 // update ziet. Houd het gelijk aan js/version.js.
-const VERSION = '1.12.0';
+const VERSION = '1.13.0';
 const CACHE = 'qrkluis-' + VERSION;
 const ASSETS = [
   './',
@@ -19,10 +19,13 @@ const ASSETS = [
   'js/decoder.js',
   'js/unpack.js',
   'js/link.js',
+  'js/relay.js',
+  'js/nettest.js',
   'vendor/qrcode.js',
   'vendor/jsQR.js',
   'vendor/zxing.min.js',
   'vendor/trystero.js',
+  'vendor/secp256k1.js',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',

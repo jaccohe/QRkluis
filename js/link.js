@@ -5,6 +5,11 @@
 // scans versleuteld rechtstreeks tussen de twee apparaten. Trystero wordt pas
 // geladen als je koppelt, zodat de rest van de app gewoon offline werkt.
 //
+// Blokkeert het netwerk WebRTC (zoals op veel kantoren), dan kan de computer kiezen voor
+// "via een server": de scans gaan dan versleuteld langs openbare relays (js/relay.js). Die
+// keuze hoort bij de koppeling en staat in de koppelcode, en de telefoon vraagt eerst om
+// akkoord. Er wordt nooit vanzelf overgeschakeld.
+//
 // De koppelcode (een QR op de computer) bevat een willekeurige kamernaam en een
 // willekeurig wachtwoord. Het eerste apparaat dat binnenkomt wordt onthouden; elk
 // ander apparaat wordt daarna genegeerd, ook als het de code kent.
@@ -20,7 +25,6 @@
   const $ = (sel) => document.querySelector(sel);
 
   let hooks = { onReceive() {}, toast() {}, onChange() {} };
-  let lib = null;
   let room = null;
   let scanAction = null;
   let helloAction = null;
@@ -60,13 +64,13 @@
 
   function parsePairCode(str) {
     if (!isPairCode(str)) return null;
-    const [roomName, pass] = str.slice(PREFIX.length).trim().split(':');
+    const [roomName, pass, via] = str.slice(PREFIX.length).trim().split(':');
     const ok = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(s);
-    return ok(roomName) && ok(pass) ? { room: roomName, pass } : null;
+    return ok(roomName) && ok(pass) ? { room: roomName, pass, server: via === 'server' } : null;
   }
 
   function pairCode() {
-    return state ? PREFIX + state.room + ':' + state.pass : '';
+    return state ? PREFIX + state.room + ':' + state.pass + (state.server ? ':server' : '') : '';
   }
 
   // Controlecode: zelfde zes cijfers op beide apparaten als ze echt met elkaar verbonden zijn.
@@ -87,9 +91,11 @@
     hooks.onChange();
   }
 
-  async function loadLib() {
-    if (!lib) lib = await import(new URL('vendor/trystero.js', document.baseURI).href);
-    return lib;
+  // Rechtstreeks (Trystero) of via een server; beide geven hetzelfde soort kamer.
+  async function loadJoin(server) {
+    const file = server ? 'js/relay.js' : 'vendor/trystero.js';
+    const lib = await import(new URL(file, document.baseURI).href);
+    return server ? lib.joinRelay : lib.joinRoom;
   }
 
   async function connect() {
@@ -99,7 +105,7 @@
     const seq = ++joinSeq;
     setStatus('connecting');
     try {
-      const { joinRoom } = await loadLib();
+      const joinRoom = await loadJoin(state.server);
       if (seq !== joinSeq || !state) return;
       // Geen maxUsers: anders kan een ander apparaat met de koppelcode de plek bezet houden.
       // Onbekende apparaten worden hieronder zelf geweigerd en genegeerd.
@@ -153,8 +159,8 @@
         setStatus('waiting');
       });
       room.onError((err) => {
-        if (err.code === 'relay-failed') setStatus('error', 'Geen contact met de koppelservers. Controleer je internetverbinding.');
-        else if (err.code === 'peer-connect-failed' && status !== 'connected') setStatus('error', 'Een directe verbinding lukt niet op dit netwerk. Probeer een ander netwerk, bijvoorbeeld mobiele data.');
+        if (err.code === 'relay-failed') setStatus('error', 'Geen contact met de koppelservers. Controleer je internetverbinding; op kantoor kan de firewall ze ook blokkeren.');
+        else if (err.code === 'peer-connect-failed' && status !== 'connected') setStatus('error', 'Een directe verbinding lukt niet op dit netwerk. ' + (state && state.role === 'computer' ? 'Kies hieronder Koppelen via een server.' : 'Kies op de computer Koppelen via een server en scan de nieuwe code.'));
       });
 
       const self = await room.getSelf();
@@ -180,8 +186,8 @@
 
   // ---------- Acties ----------
 
-  async function startComputer() {
-    state = { v: 1, role: 'computer', room: randomToken(16), pass: randomToken(24), peer: null, active: true, copy: false, at: Date.now() };
+  async function startComputer(server) {
+    state = { v: 1, role: 'computer', server: !!server, room: randomToken(16), pass: randomToken(24), peer: null, active: true, copy: false, at: Date.now() };
     save();
     await connect();
   }
@@ -189,7 +195,8 @@
   async function pairWithCode(code) {
     const p = parsePairCode(code);
     if (!p) { hooks.toast('Ongeldige koppelcode'); return false; }
-    state = { v: 1, role: 'phone', room: p.room, pass: p.pass, peer: null, active: true, auto: true, at: Date.now() };
+    if (p.server && !confirm('Deze koppeling loopt via openbare servers op internet, omdat de computer geen directe verbinding kan maken. Je scans gaan versleuteld; de servers kunnen ze niet lezen. Gebruik je dit voor je werk, controleer dan of dat mag.\n\nKoppelen via een server?')) return false;
+    state = { v: 1, role: 'phone', server: p.server, room: p.room, pass: p.pass, peer: null, active: true, auto: true, at: Date.now() };
     save();
     open();
     await connect();
@@ -234,7 +241,7 @@
   function statusLabel() {
     const other = state && state.role === 'computer' ? 'telefoon' : 'computer';
     switch (status) {
-      case 'connected': return 'Verbonden met je ' + other;
+      case 'connected': return 'Verbonden met je ' + other + (state && state.server ? ' (via server)' : '');
       case 'connecting': return 'Verbinden…';
       case 'waiting': return state && !state.peer && state.role === 'computer' ? 'Wacht tot je telefoon de code scant…' : 'Wacht op je ' + other + '…';
       case 'offline': return 'Geen internet';
@@ -263,6 +270,7 @@
     $('#link-none').hidden = !!state;
     const pairing = !!state && state.role === 'computer' && !state.peer;
     $('#link-pair').hidden = !pairing;
+    $('#link-server').checked = pairing && !!state.server;
     $('#link-state').hidden = !state;
     if (pairing && $('#link-qr').dataset.code !== pairCode()) {
       $('#link-qr').innerHTML = QR.toSvg(pairCode(), 'M', 'qr');
@@ -272,6 +280,9 @@
     $('#link-role').textContent = state.role === 'computer'
       ? 'Dit apparaat ontvangt scans van je telefoon.'
       : 'Dit apparaat stuurt scans naar je computer.';
+    $('#link-via').textContent = state.server
+      ? 'De scans gaan versleuteld via openbare servers.'
+      : 'De scans gaan versleuteld rechtstreeks tussen je apparaten.';
     const st = $('#link-status');
     st.textContent = statusLabel();
     st.className = 'link-status ' + status;
@@ -283,7 +294,37 @@
     $('#link-copy').checked = !!state.copy;
     $('#btn-link-toggle').textContent = state.active ? 'Verbinding verbreken' : 'Verbinden';
     $('#btn-link-retry').hidden = !state.active || !(status === 'error' || status === 'offline');
+    // Al gekoppeld, maar lukt het hier niet (bijv. op kantoor)? Dan opnieuw koppelen via een server.
+    $('#btn-link-server').hidden = state.role !== 'computer' || state.server || !state.peer || !state.active || status === 'connected';
     $('#btn-link-new').hidden = state.role !== 'computer' || !state.peer;
+  }
+
+  // ---------- Verbinding testen ----------
+
+  let netText = '';
+  async function testNet() {
+    const btn = $('#btn-net-test'), rows = $('#net-rows'), advice = $('#net-advice');
+    btn.disabled = true;
+    rows.textContent = '';
+    advice.textContent = 'Bezig met testen, dit duurt hooguit tien seconden…';
+    $('#btn-net-copy').hidden = true;
+    $('#net-result').hidden = false;
+    try {
+      const { testNetwork } = await import(new URL('js/nettest.js', document.baseURI).href);
+      const res = await testNetwork();
+      for (const r of res.rows) {
+        const li = document.createElement('li');
+        li.className = r.ok ? 'ok' : 'bad';
+        li.textContent = (r.ok ? '✓ ' : '✕ ') + r.label + ': ' + r.detail;
+        rows.append(li);
+      }
+      advice.textContent = res.advice;
+      netText = res.text;
+      $('#btn-net-copy').hidden = false;
+    } catch (e) {
+      advice.textContent = 'Testen lukt niet in deze browser.';
+    }
+    btn.disabled = false;
   }
 
   function open() {
@@ -297,7 +338,15 @@
     $('#link-bar').addEventListener('click', open);
     $('#btn-link-close').addEventListener('click', () => dlg.close());
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-    $('#btn-link-computer').addEventListener('click', startComputer);
+    $('#btn-net-test').addEventListener('click', testNet);
+    $('#btn-net-copy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(netText); hooks.toast('Uitslag gekopieerd'); } catch (e) { hooks.toast('Kopiëren lukt niet'); }
+    });
+    $('#btn-link-computer').addEventListener('click', () => startComputer(false));
+    $('#link-server').addEventListener('change', (e) => startComputer(e.target.checked));
+    $('#btn-link-server').addEventListener('click', () => {
+      if (confirm('Opnieuw koppelen via een server? Je scant daarna met je telefoon een nieuwe koppelcode.')) startComputer(true);
+    });
     $('#btn-link-phone').addEventListener('click', () => { dlg.close(); hooks.scanPairCode(); });
     $('#btn-link-toggle').addEventListener('click', () => state && setActive(!state.active));
     $('#btn-link-retry').addEventListener('click', connect);
@@ -305,7 +354,7 @@
       if (confirm('Ontkoppelen? Je moet daarna opnieuw de koppelcode scannen.')) forget();
     });
     $('#btn-link-new').addEventListener('click', () => {
-      if (confirm('Een andere telefoon koppelen? De huidige telefoon wordt dan vergeten.')) startComputer();
+      if (confirm('Een andere telefoon koppelen? De huidige telefoon wordt dan vergeten.')) startComputer(state && state.server);
     });
     $('#link-auto').addEventListener('change', (e) => { if (state) { state.auto = e.target.checked; save(); render(); hooks.onChange(); } });
     $('#link-copy').addEventListener('change', (e) => { if (state) { state.copy = e.target.checked; save(); } });
